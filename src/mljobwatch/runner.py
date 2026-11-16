@@ -1,0 +1,431 @@
+"""One monitor pass over all registered runs."""
+
+from __future__ import annotations
+
+import dataclasses
+import fcntl
+import os
+from dataclasses import dataclass, field
+from typing import Any, Callable, Optional, Sequence
+
+from . import actions, audit, verify
+from .state import RunState, StateError, atomic_write_text, load_state
+from .types import (
+    Action,
+    AttemptSummary,
+    Decision,
+    Fix,
+    GuardVerdict,
+    JobPhase,
+    Policy,
+    PolicyInput,
+    RunConfig,
+    SlurmClient,
+    SlurmUnavailable,
+    to_jsonable,
+)
+
+HEARTBEAT = "heartbeat"
+VERIFY_TAIL = 1000
+
+
+@dataclass
+class Deps:
+    """Injectable pipeline pieces (signatures from PLAN.md)."""
+
+    read_metrics: Callable[..., list]
+    build_evidence: Callable[..., Any]
+    summarize: Callable[..., AttemptSummary]
+    compute_budget: Callable[..., Any]
+    run_detectors: Callable[..., tuple]
+    guard_apply: Callable[..., GuardVerdict]
+
+
+def default_deps() -> Deps:
+    from . import detectors, evidence, guard, history, readers
+
+    return Deps(
+        read_metrics=readers.read_metrics,
+        build_evidence=evidence.build_evidence,
+        summarize=history.summarize,
+        compute_budget=history.compute_budget,
+        run_detectors=detectors.run_detectors,
+        guard_apply=guard.apply,
+    )
+
+
+@dataclass
+class RunReport:
+    run_id: str
+    attempt: int = 0
+    job_id: Optional[str] = None
+    state: Optional[str] = None
+    action: Optional[str] = None  # what was decided/executed this pass
+    note: str = ""
+
+
+@dataclass
+class PassReport:
+    runs: list[RunReport] = field(default_factory=list)
+    degraded: bool = False
+    degraded_reasons: list[str] = field(default_factory=list)
+    escalated: list[str] = field(default_factory=list)  # escalated this pass
+    attention: list[str] = field(default_factory=list)  # runs needing a human (unresolved intent)
+    submitted: list[str] = field(default_factory=list)  # run ids submitted this pass
+    errors: list[str] = field(default_factory=list)
+    llm_fallbacks: list[str] = field(default_factory=list)  # "run_id: reason" per fallback decision
+    heartbeat_written: bool = False
+
+    @property
+    def exit_code(self) -> int:
+        """2 if anything escalated or needs attention, else 1 if degraded, else 0."""
+        if self.escalated or self.attention:
+            return 2
+        return 1 if self.degraded else 0
+
+
+class PassLocked(Exception):
+    """Another monitor pass holds the state-dir lock."""
+
+
+@dataclass
+class _Work:
+    run: RunConfig
+    state: RunState
+    kind: str  # "initial" | "owed" | "decide"
+    report: RunReport
+    evidence: Any = None
+    findings: tuple = ()
+    budget: Any = None
+    key: Optional[str] = None
+
+
+def situation_key(attempt: int, job_phase: JobPhase, job_state: str, findings: Sequence[Any]) -> str:
+    return f"{attempt}|{job_phase.value}|{job_state}|{','.join(sorted(f.name for f in findings))}"
+
+
+def _degrade(report: PassReport, rr: RunReport, why: str) -> None:
+    report.degraded = True
+    report.degraded_reasons.append(f"{rr.run_id}: {why}")
+    rr.note = f"degraded: {why}"
+
+
+def run_pass(
+    runs: Sequence[RunConfig],
+    slurm: SlurmClient,
+    policy: Policy,
+    rule_policy: Policy,
+    state_dir: str,
+    act: bool,
+    now: float,
+    *,
+    deps: Optional[Deps] = None,
+    max_submitted: int = 8,
+    intent_grace_s: float = actions.INTENT_GRACE_S,
+    cancel_stale_s: float = actions.CANCEL_STALE_S,
+) -> PassReport:
+    """Observe every run, decide where the situation changed, act (only if `act`).
+
+    `max_submitted` caps monitor-submitted jobs that are pending or running; submissions
+    beyond it are deferred as owed retries and made on a later pass. A cancel that was
+    accepted but left the job non-terminal for `cancel_stale_s` flags the run as needing
+    attention.
+    """
+    deps = deps or default_deps()
+    os.makedirs(state_dir, exist_ok=True)
+    lock = open(os.path.join(state_dir, ".lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        lock.close()
+        raise PassLocked(state_dir) from None
+    try:
+        return _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_submitted, intent_grace_s, cancel_stale_s)
+    finally:
+        fcntl.flock(lock, fcntl.LOCK_UN)
+        lock.close()
+
+
+def _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_submitted, grace, stale_s) -> PassReport:
+    report = PassReport()
+    work: list[_Work] = []
+    active = 0
+    for run in runs:
+        rr = RunReport(run.run_id)
+        report.runs.append(rr)
+        try:
+            w, is_active = _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s)
+        except SlurmUnavailable as e:
+            _degrade(report, rr, f"slurm unavailable ({e})")
+            continue
+        except Exception as e:  # one broken run must not stop the others
+            report.errors.append(f"{run.run_id}: {type(e).__name__}: {e}")
+            _degrade(report, rr, f"{type(e).__name__}: {e}")
+            continue
+        active += int(is_active)
+        if w is not None:
+            work.append(w)
+
+    def order(w: _Work):
+        fa = w.state.failure_at
+        return (-w.run.team_priority, fa if fa is not None else float("inf"), w.run.run_id)
+
+    for w in sorted(work, key=order):
+        rr = w.report
+        try:
+            submitted = _process(w, slurm, policy, rule_policy, state_dir, act, now, deps, active >= max_submitted, report)
+        except SlurmUnavailable as e:
+            _degrade(report, rr, f"slurm unavailable during action ({e})")
+            continue
+        except Exception as e:
+            report.errors.append(f"{w.run.run_id}: {type(e).__name__}: {e}")
+            _degrade(report, rr, f"{type(e).__name__}: {e}")
+            continue
+        if submitted:
+            active += 1
+            report.submitted.append(w.run.run_id)
+
+    if not report.degraded:
+        atomic_write_text(os.path.join(state_dir, HEARTBEAT), f"{now}\n")
+        report.heartbeat_written = True
+    return report
+
+
+# --------------------------------------------------------------------------- observe
+
+
+def _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s=actions.CANCEL_STALE_S):
+    """Load state, resolve intents, query Slurm, build evidence, verify. Returns
+    (work item or None, whether the run has an active monitor-submitted job)."""
+    try:
+        st = load_state(state_dir, run.run_id)
+    except StateError as e:
+        report.errors.append(str(e))
+        report.attention.append(run.run_id)
+        rr.note = f"state unreadable: {e}"
+        return None, False
+    rr.attempt, rr.job_id = st.attempt, st.job_id
+
+    if st.pending_action:
+        intent_attempt = int(st.pending_action["attempt"])
+        res = actions.resolve_intent(run, st, slurm, act, now=now, grace_s=grace)
+        status = res["status"]
+        audit.append(state_dir, audit.record(ts=now, run_id=run.run_id, attempt=intent_attempt, kind="intent", executed=res))
+        if status == "unresolvable":
+            report.attention.append(run.run_id)
+            rr.note = "needs attention: " + res["detail"]
+            return None, False
+        if status in ("waiting", "not_found"):
+            rr.note = f"submit intent unresolved ({status})"
+            return None, False
+        if status == "rejected":
+            report.escalated.append(run.run_id)
+            rr.action, rr.note = "escalate", f"submission rejected: {res.get('error')}"
+            return None, False
+        if status == "resubmitted":
+            report.submitted.append(run.run_id)
+        rr.attempt, rr.job_id = st.attempt, st.job_id
+
+    if st.job_id is None:
+        rr.state = "UNSUBMITTED"
+        if st.escalated:
+            return None, False
+        if not act and st.dry_key == "initial":
+            rr.note = "unsubmitted; observe-only"
+            return None, False
+        return _Work(run, st, "initial", rr), False
+
+    info = slurm.query(st.job_id)
+    if info is None:
+        _degrade(report, rr, f"job {st.job_id} unknown to slurm (not treating as gone)")
+        return None, st.submitted_by_monitor
+    rr.state = info.state
+    ev = deps.build_evidence(run, st.attempt, info, now)
+    history = tuple(st.attempts)
+    findings = deps.run_detectors(ev, history, run, now)
+    budget = deps.compute_budget(history, ev, run.budgets)
+    st.last_heartbeat = now
+    st.last_state = info.state
+    st.last_step = ev.last_step
+    if info.phase is JobPhase.TERMINAL and info.state != "COMPLETED" and st.failure_at is None:
+        st.failure_at = info.end_time if info.end_time is not None else now
+    is_active = st.submitted_by_monitor and info.phase in (JobPhase.PENDING, JobPhase.RUNNING)
+
+    _verify_progress(run, st, info, ev, deps, state_dir, now)
+    st.save()
+
+    if st.escalated:
+        rr.note = "escalated; no further actions"
+        return None, is_active
+    if info.phase is JobPhase.UNKNOWN:
+        _degrade(report, rr, f"job {st.job_id} phase unknown")
+        return None, is_active
+    if st.retry_owed:
+        if info.phase is JobPhase.TERMINAL:
+            return _Work(run, st, "owed", rr, ev, findings, budget), is_active
+        rr.note = "retry owed; waiting for job to become terminal"
+        owed = st.retry_owed
+        since = owed.get("since")
+        if (
+            owed.get("reason") == "cancel_and_retry"
+            and since is not None
+            and now - float(since) > stale_s
+        ):
+            msg = (
+                f"scancel of job {st.job_id} was accepted {now - float(since):.0f}s ago "
+                f"but the job is still {info.state}; check it by hand"
+            )
+            if st.needs_attention is None:
+                st.needs_attention = msg
+                st.save()
+                audit.append(state_dir, audit.record(ts=now, run_id=run.run_id, attempt=st.attempt, kind="attention", executed={"note": msg}))
+            report.attention.append(run.run_id)
+            rr.note = "needs attention: " + msg
+        return None, is_active
+    key = situation_key(st.attempt, info.phase, info.state, findings)
+    if key == st.decided_key or (not act and key == st.dry_key):
+        rr.note = "situation unchanged"
+        return None, is_active
+    return _Work(run, st, "decide", rr, ev, findings, budget, key), is_active
+
+
+def _verify_progress(run, st, info, ev, deps, state_dir, now) -> None:
+    v = st.verification
+    if not v or v.get("status") != "pending" or v.get("attempt") != st.attempt:
+        return
+    terminal = info.phase is JobPhase.TERMINAL
+    pts = deps.read_metrics(run.metrics_path, VERIFY_TAIL)
+    if info.start_time is not None:
+        pts = [p for p in pts if p.wall_time >= info.start_time]
+    prev = st.summary_for(v["for_attempt"]) if v.get("for_attempt") is not None else None
+    res = verify.check(
+        run, ev.resume_step, pts, ended=terminal,
+        must_pass_step=prev.last_step if prev is not None else None,
+    )
+    if res is None:
+        return
+    v["status"] = "verified" if res else "failed"
+    v["resolved_at"] = now
+    if prev is not None:
+        st.put_summary(dataclasses.replace(prev, verified=res))
+    audit.append(
+        state_dir,
+        audit.outcome_record(
+            ts=now,
+            run_id=run.run_id,
+            attempt=v["for_attempt"] if v.get("for_attempt") is not None else st.attempt,
+            outcome={"type": "verification", "verified": res, "new_attempt": st.attempt, "job_id": st.job_id, "resume_step": ev.resume_step, "last_step": ev.last_step},
+        ),
+    )
+
+
+# --------------------------------------------------------------------------- act
+
+
+def _process(w: _Work, slurm, policy, rule_policy, state_dir, act, now, deps, capped, report) -> bool:
+    """Handle one work item. Returns True if a job was submitted."""
+    run, st, rr = w.run, w.state, w.report
+    if w.kind in ("initial", "owed"):
+        kind = "initial_submit" if w.kind == "initial" else "owed_retry"
+        reason = "initial" if w.kind == "initial" else (st.retry_owed or {}).get("action", "retry")
+        if not act:
+            res = actions.submit_attempt(run, st, slurm, False, reason=reason, now=now)
+            rr.action, rr.note = "submit(dry-run)", "observe-only: would submit"
+            if w.kind == "initial":
+                st.dry_key = "initial"
+                st.save()
+            audit.append(state_dir, audit.record(ts=now, run_id=run.run_id, attempt=st.attempt + 1, kind=kind, executed=res))
+            return False
+        if capped:
+            rr.note = "submission deferred: monitor-submitted job cap reached"
+            return False
+        owed = dict(st.retry_owed or {})
+        if w.kind == "owed" and st.summary_for(st.attempt) is None:
+            summ = deps.summarize(w.evidence, _prev(st), run.nan_steps)
+            fix = _owed_fix(st, owed)
+            if fix is not None and fix.value is not None and fix.kind.value not in st.fixes:
+                actions.merge_fix(st.fixes, fix.kind, str(fix.value))  # owed fix must reach the submission
+            st.put_summary(dataclasses.replace(summ, action_taken=Action(owed.get("action", "retry")), fix=fix))
+            st.save()
+        res = actions.submit_attempt(run, st, slurm, True, reason=reason, now=now, evidence=w.evidence)
+        rr.action, rr.attempt, rr.job_id = "submit", st.attempt, st.job_id
+        audit.append(state_dir, audit.record(ts=now, run_id=run.run_id, attempt=st.attempt + int(bool(res.get("rejected"))), kind=kind, executed=res))
+        if res.get("rejected"):
+            rr.action, rr.note = "escalate", f"submission rejected: {res.get('error')}"
+            st.last_action = "escalate"
+            st.save()
+            report.escalated.append(run.run_id)
+            return False
+        st.last_action = "submit" if w.kind == "initial" else owed.get("action", "retry")
+        st.save()
+        return True
+
+    ev = w.evidence
+    inp = PolicyInput(evidence=ev, history=tuple(st.attempts), budget=w.budget, findings=w.findings, run=run)
+    rule_dec = rule_policy.decide(inp)
+    if policy is rule_policy:
+        dec = rule_dec
+    else:
+        try:
+            dec = policy.decide(inp)
+        except Exception as e:  # a broken policy must not stop recovery: use the rules
+            dec = dataclasses.replace(rule_dec, meta={**rule_dec.meta, "fallback": f"policy error: {type(e).__name__}"})
+    if dec.meta.get("fallback"):
+        report.llm_fallbacks.append(f"{run.run_id}: {dec.meta['fallback']}")
+    verdict = deps.guard_apply(dec, inp, rule_dec)
+    rr.action = verdict.action.value
+    plan = {"status": "planned", "act": act, "action": verdict.action.value, "fix": to_jsonable(verdict.fix)}
+    audit.append(
+        state_dir,
+        audit.record(
+            ts=now,
+            run_id=run.run_id,
+            attempt=st.attempt,
+            situation_key=w.key,
+            policy_input=to_jsonable(inp),
+            decision=to_jsonable(dec),
+            rule_decision=to_jsonable(rule_dec),
+            verdict=to_jsonable(verdict),
+            executed=plan,
+        ),
+    )
+    submit_like = verdict.action in (Action.RETRY, Action.RETRY_WITH_CHANGE)
+    if act and verdict.action is not Action.OBSERVE and verdict.action is not Action.CANCEL_AND_RETRY:
+        summ = deps.summarize(ev, _prev(st), run.nan_steps)
+        st.put_summary(dataclasses.replace(summ, action_taken=verdict.action, fix=verdict.fix))
+        st.save()
+    res = actions.execute(verdict, run, st, slurm, act, now=now, evidence=ev, defer_submit=submit_like and capped, findings=w.findings)
+    audit.append(state_dir, audit.outcome_record(ts=now, run_id=run.run_id, attempt=ev.attempt, outcome={"type": "executed", **res}))
+    if act:
+        if res.get("performed"):
+            st.decided_key = w.key
+        st.last_action = verdict.action.value
+        if verdict.action is Action.ESCALATE or res.get("rejected"):
+            report.escalated.append(run.run_id)
+            if res.get("cancelled"):
+                rr.note = "escalated; job cancelled" if res.get("cancel_accepted") else f"escalated; job cancel failed ({res.get('cancel_error') or 'not accepted'})"
+            if res.get("rejected"):
+                rr.action, st.last_action = "escalate", "escalate"
+        rr.attempt, rr.job_id = st.attempt, st.job_id
+        st.save()
+    else:
+        st.dry_key = w.key
+        if (res.get("would") or {}).get("cancel"):
+            rr.note = "observe-only: would escalate and cancel the job"
+        st.last_action = f"{verdict.action.value}(dry-run)"
+        st.save()
+    return bool(res.get("job_id")) and res.get("performed", False)
+
+
+def _prev(st: RunState) -> Optional[AttemptSummary]:
+    earlier = [a for a in st.attempts if a.attempt < st.attempt]
+    return earlier[-1] if earlier else None
+
+
+def _owed_fix(st: RunState, owed: dict) -> Optional[Fix]:
+    f = owed.get("fix")
+    if isinstance(f, dict) and f.get("kind"):
+        from .types import FixKind
+
+        return Fix(FixKind(f["kind"]), f.get("value"))
+    return None

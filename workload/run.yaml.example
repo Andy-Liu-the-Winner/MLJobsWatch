@@ -1,0 +1,20 @@
+# Example run registration for the test workload; matches RunConfig in types.py.
+run_id: demo-single
+sbatch_script: /path/to/MLJobsWatch/workload/train.sbatch
+run_dir: /path/to/MLJobsWatch/runs/demo-single
+metrics_path: /path/to/MLJobsWatch/runs/demo-single/metrics.jsonl
+manifest_path: /path/to/MLJobsWatch/runs/demo-single/checkpoints.json
+log_glob: /path/to/MLJobsWatch/runs/demo-single/logs/{job_id}.rank*.log
+team_priority: 0
+allowed_fixes: [exclude_node, previous_checkpoint, more_walltime, halve_batch]
+batch_size: 32
+max_walltime_s: 7200
+max_mem_gb: 64
+verify_steps: 50
+stall_seconds: 900
+nan_steps: 3
+budgets:
+  same_root_no_progress: 2
+  same_root_entity_no_progress: 1
+  job_no_progress: 3
+  unknown_progress: 3

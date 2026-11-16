@@ -1,0 +1,197 @@
+"""mljobwatch command line: pass, loop, status, register, resolve.
+
+Exit codes for `pass`/`loop`: 0 clean, 1 degraded (Slurm blind, no heartbeat), 2 something
+escalated or needs a human this pass (takes precedence over 1).
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import sys
+import time
+from typing import Callable, Optional, Sequence
+
+from . import actions
+from .config import ConfigError, load_run, load_runs
+from .runner import PassLocked, PassReport, run_pass
+from .state import StateError, list_states, load_state
+from .types import Policy, SlurmClient
+
+
+class PolicyUnavailable(Exception):
+    """The requested policy cannot be built (missing package, missing API key, bad name)."""
+
+
+def make_policy(name: str, model: Optional[str] = None) -> tuple[Policy, Policy]:
+    """(policy, rule_policy) for --policy rules|naive|llm. Imported lazily."""
+    from .policy_rules import RulePolicy
+
+    rules = RulePolicy()
+    if name == "rules":
+        return rules, rules
+    if name == "naive":
+        from .policy_naive import NaivePolicy
+
+        return NaivePolicy(), rules
+    if name == "llm":
+        from .llm.client import AnthropicClient, LLMUnavailable, check_available
+        from .llm.policy import LLMPolicy
+
+        try:
+            check_available()
+        except LLMUnavailable as e:
+            raise PolicyUnavailable(str(e)) from None
+        return LLMPolicy(AnthropicClient(model=model), fallback=rules), rules
+    raise PolicyUnavailable(f"unknown policy {name!r}")
+
+
+def format_status(state) -> str:
+    v = (state.verification or {}).get("status")
+    if state.attempts and v is None:
+        flags = [a.verified for a in state.attempts if a.verified is not None]
+        v = ("verified" if flags[-1] else "failed") if flags else None
+    verified = {"verified": "yes", "failed": "no", "pending": "pending", None: "-"}.get(v, str(v))
+    parts = [
+        state.run_id,
+        f"attempt={state.attempt}",
+        f"job={state.job_id or '-'}",
+        f"state={state.last_state or '-'}",
+        f"step={state.last_step if state.last_step is not None else '-'}",
+        f"action={state.last_action or '-'}",
+        f"verified={verified}",
+        f"escalated={'yes' if state.escalated else 'no'}",
+    ]
+    if state.escalated and state.needs_attention and "job cancelled" in state.needs_attention:
+        parts[-1] += " (job cancelled)"
+    if state.needs_attention:
+        parts.append("ATTENTION")
+    if state.pending_action:
+        parts.append("intent-pending")
+    return " ".join(parts)
+
+
+def _common(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--runs", required=True, help="directory of run.yaml files")
+    p.add_argument("--state-dir", required=True)
+    p.add_argument("--act", action="store_true", help="act (default: observe only)")
+    p.add_argument("--policy", choices=["rules", "naive", "llm"], default="rules")
+    p.add_argument("--model", default=None)
+    p.add_argument("--max-submitted", type=int, default=8)
+
+
+def _print_report(rep: PassReport, out) -> None:
+    for r in rep.runs:
+        print(f"{r.run_id} attempt={r.attempt} job={r.job_id or '-'} state={r.state or '-'} "
+              f"action={r.action or '-'} {r.note}".rstrip(), file=out)
+    for e in rep.errors:
+        print(f"error: {e}", file=out)
+    for fb in rep.llm_fallbacks:
+        print(f"warning: policy fell back to the rules: {fb}", file=out)
+    if rep.degraded:
+        print("DEGRADED: " + "; ".join(rep.degraded_reasons), file=out)
+    if rep.escalated:
+        print("ESCALATED: " + ", ".join(rep.escalated), file=out)
+    if rep.attention:
+        print("NEEDS ATTENTION: " + ", ".join(rep.attention), file=out)
+
+
+def main(
+    argv: Optional[Sequence[str]] = None,
+    *,
+    slurm: Optional[SlurmClient] = None,
+    deps=None,
+    policy_factory: Callable[[str, Optional[str]], tuple[Policy, Policy]] = make_policy,
+    clock: Callable[[], float] = time.time,
+    out=None,
+) -> int:
+    out = out or sys.stdout
+    ap = argparse.ArgumentParser(prog="mljobwatch")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    _common(sub.add_parser("pass", help="one monitor pass"))
+    lp = sub.add_parser("loop", help="repeat passes")
+    _common(lp)
+    lp.add_argument("--interval", type=float, default=120.0)
+    lp.add_argument("--max-passes", type=int, default=None)
+    st = sub.add_parser("status", help="one line per run")
+    st.add_argument("--state-dir", required=True)
+    rg = sub.add_parser("register", help="register a run.yaml, optionally with an existing job id")
+    rg.add_argument("run_yaml")
+    rg.add_argument("--state-dir", required=True)
+    rg.add_argument("--job-id", default=None)
+    rg.add_argument("--attempt", type=int, default=1)
+    rg.add_argument("--runs", default=None, help="copy run.yaml into this runs directory")
+    rs = sub.add_parser("resolve", help="manually resolve an unresolved submit intent")
+    rs.add_argument("run_id")
+    rs.add_argument("--state-dir", required=True)
+    g = rs.add_mutually_exclusive_group(required=True)
+    g.add_argument("--job-id")
+    g.add_argument("--abandon", action="store_true", help="the submission never happened")
+    args = ap.parse_args(argv)
+
+    try:
+        if args.cmd == "status":
+            for s in list_states(args.state_dir):
+                print(format_status(s), file=out)
+            return 0
+        if args.cmd == "register":
+            run = load_run(args.run_yaml)
+            if args.runs:
+                os.makedirs(args.runs, exist_ok=True)
+                dst = os.path.join(args.runs, os.path.basename(args.run_yaml))
+                if os.path.abspath(dst) != os.path.abspath(args.run_yaml):
+                    shutil.copyfile(args.run_yaml, dst)
+            s = load_state(args.state_dir, run.run_id)
+            if s.job_id is not None or s.pending_action:
+                print(f"{run.run_id} already registered (job {s.job_id})", file=out)
+                return 1
+            if args.job_id:
+                s.attempt, s.job_id, s.submitted_by_monitor = args.attempt, str(args.job_id), False
+            s.save()
+            print(format_status(s), file=out)
+            return 0
+        if args.cmd == "resolve":
+            s = load_state(args.state_dir, args.run_id, create=False)
+            if s is None or not s.pending_action:
+                print("no unresolved intent", file=out)
+                return 1
+            if args.job_id:
+                actions.adopt_submission(s, args.job_id, s.pending_action, time.time())
+            else:
+                s.pending_action = None
+                s.needs_attention = None
+                s.save()
+            print(format_status(s), file=out)
+            return 0
+
+        runs = load_runs(args.runs)
+        policy, rule_policy = policy_factory(args.policy, args.model)
+        if slurm is None:
+            from .slurm import RealSlurm
+
+            slurm = RealSlurm()
+        n = 0
+        while True:
+            try:
+                rep = run_pass(runs, slurm, policy, rule_policy, args.state_dir, args.act, clock(),
+                               deps=deps, max_submitted=args.max_submitted)
+            except PassLocked:
+                print("another pass holds the state-dir lock", file=out)
+                rep = None
+            if rep is not None:
+                _print_report(rep, out)
+            code = 1 if rep is None else rep.exit_code
+            n += 1
+            if args.cmd == "pass" or (args.max_passes is not None and n >= args.max_passes):
+                return code
+            time.sleep(args.interval)
+    except (ConfigError, StateError, PolicyUnavailable) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 3
+    except KeyboardInterrupt:
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

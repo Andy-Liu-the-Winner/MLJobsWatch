@@ -1,0 +1,152 @@
+"""LLMPolicy: tool-using decision loop with grounding and fallback."""
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import time
+from typing import Any, Callable, Optional
+
+from mljobwatch.types import (
+    Action, Citation, Decision, Diagnosis, EvidenceStatus, FailureDomain, Fix, FixKind,
+    Policy, PolicyInput, RetryOutlook,
+)
+
+from .client import LLMClient
+from .prompt import SUBMIT_SPEC, SYSTEM_PROMPT, render_input
+from .tools import LogTools
+
+
+class _Fallback(Exception):
+    pass
+
+
+def _parse(args: dict[str, Any]) -> tuple[Action, Optional[Fix], Diagnosis]:
+    """Validate a submit_decision payload. Citations are returned unchecked."""
+    try:
+        action = Action(args["action"])
+        fd = FailureDomain(args["failure_domain"])
+        ro = RetryOutlook(args["retry_outlook"])
+        es = EvidenceStatus(args["evidence_status"])
+        summary = args["summary"]
+        raw_fix = args.get("fix")
+        raw_cites = args["citations"]
+    except (KeyError, ValueError, TypeError) as e:
+        raise _Fallback(f"malformed:{type(e).__name__}:{e}"[:120])
+    if not isinstance(summary, str) or not isinstance(raw_cites, list):
+        raise _Fallback("malformed:types")
+    fix = None
+    if raw_fix is not None:
+        try:
+            value = raw_fix.get("value")
+            fix = Fix(FixKind(raw_fix["kind"]), None if value is None else str(value))
+        except (KeyError, ValueError, TypeError, AttributeError) as e:
+            raise _Fallback(f"malformed_fix:{type(e).__name__}"[:120])
+    cites: list[Citation] = []
+    for c in raw_cites:
+        try:
+            cites.append(Citation(str(c["file"]), int(c["line"])))
+        except (KeyError, ValueError, TypeError):
+            raise _Fallback("malformed_citation")
+    return action, fix, Diagnosis(fd, ro, es, summary, tuple(cites))
+
+
+def _grounded(c: Citation, inp: PolicyInput, ranges: list[dict[str, Any]]) -> bool:
+    for ex in inp.evidence.excerpts:
+        if ex.file == c.file and ex.start_line <= c.line <= ex.end_line:
+            return True
+    return any(r["file"] == c.file and r["start_line"] <= c.line <= r["end_line"] for r in ranges)
+
+
+class LLMPolicy:
+    name = "llm"
+
+    def __init__(
+        self,
+        client: LLMClient,
+        fallback: Policy,
+        max_tool_calls: int = 8,
+        timeout_s: float = 120,
+        clock: Callable[[], float] = time.monotonic,
+    ):
+        self.client = client
+        self.fallback = fallback
+        self.max_tool_calls = max_tool_calls
+        self.timeout_s = timeout_s
+        self.clock = clock
+
+    def decide(self, inp: PolicyInput) -> Decision:
+        start = self.clock()
+        stats: dict[str, Any] = {
+            "model": getattr(self.client, "model", ""),
+            "input_tokens": 0, "output_tokens": 0, "tool_calls": 0,
+        }
+        user = render_input(inp)
+        stats["prompt_hash"] = hashlib.sha256((SYSTEM_PROMPT + "\n" + user).encode()).hexdigest()[:16]
+        tools = LogTools(inp.run, inp.evidence)
+        try:
+            decision = self._run(inp, user, tools, start, stats)
+            decision.meta.update(stats)
+            decision.meta["latency_s"] = self.clock() - start
+            decision.meta["tool_read_ranges"] = list(tools.read_ranges)
+            return decision
+        except _Fallback as f:
+            reason = str(f)
+        except Exception as e:  # API error, timeout, anything provider-side
+            reason = f"api_error:{type(e).__name__}"
+        fb = self.fallback.decide(inp)
+        stats["latency_s"] = self.clock() - start
+        stats["fallback"] = reason
+        return dataclasses.replace(fb, policy_name=self.name, meta={**fb.meta, **stats})
+
+    def _run(self, inp: PolicyInput, user: str, tools: LogTools, start: float,
+             stats: dict[str, Any]) -> Decision:
+        deadline = start + self.timeout_s
+        messages: list[dict[str, Any]] = [{"role": "user", "content": user}]
+        specs = tools.specs() + [SUBMIT_SPEC]
+        submit_only = [SUBMIT_SPEC]
+        n_calls = 0
+        payload: Optional[dict[str, Any]] = None
+        for _ in range(self.max_tool_calls + 3):
+            remaining = deadline - self.clock()
+            if remaining <= 0:
+                raise _Fallback("timeout")
+            resp = self.client.complete(
+                SYSTEM_PROMPT, messages, submit_only if n_calls >= self.max_tool_calls else specs,
+                timeout_s=remaining,
+            )
+            stats["input_tokens"] += resp.input_tokens
+            stats["output_tokens"] += resp.output_tokens
+            if resp.model:
+                stats["model"] = resp.model
+            if self.clock() > deadline:
+                raise _Fallback("timeout")
+            submit = [c for c in resp.tool_calls if c.name == SUBMIT_SPEC["name"]]
+            if submit:
+                payload = submit[0].input
+                break
+            if not resp.tool_calls:
+                raise _Fallback("no_submit")
+            results = []
+            for c in resp.tool_calls:
+                if n_calls >= self.max_tool_calls:
+                    results.append({"id": c.id, "is_error": True,
+                                    "content": "tool budget exhausted; call submit_decision now"})
+                    continue
+                n_calls += 1
+                stats["tool_calls"] = n_calls
+                text, is_err = tools.execute(c.name, c.input if isinstance(c.input, dict) else {})
+                results.append({"id": c.id, "content": text, "is_error": is_err})
+            messages.append({"role": "assistant", "text": resp.text,
+                             "tool_calls": list(resp.tool_calls), "raw": resp.raw})
+            messages.append({"role": "tool", "results": results})
+        if payload is None:
+            raise _Fallback("tool_budget")
+        if not isinstance(payload, dict):
+            raise _Fallback("malformed:payload")
+        action, fix, diag = _parse(payload)
+        valid = tuple(c for c in diag.citations if _grounded(c, inp, tools.read_ranges))
+        if not valid:
+            raise _Fallback("no_valid_citations")
+        diag = dataclasses.replace(diag, citations=valid)
+        return Decision(action=action, diagnosis=diag, policy_name=self.name, fix=fix, rule="", meta={})

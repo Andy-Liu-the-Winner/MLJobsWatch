@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mljobwatch"
+version = "0.1.0"
+description = "Slurm-native monitor that diagnoses, fixes, and verifies ML training jobs"
+requires-python = ">=3.11"
+dependencies = ["pyyaml>=6"]
+
+[project.optional-dependencies]
+llm = ["anthropic"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+mljobwatch = "mljobwatch.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: runs the torch workload in subprocesses (minutes); select with -m slow"]
+addopts = "-m 'not slow'"

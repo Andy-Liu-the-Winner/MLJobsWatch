@@ -1,0 +1,27 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+slurm-*.out
+build/
+dist/
+
+# secrets and local environment
+.env
+.env.*
+*.pem
+*.key
+id_*
+
+# agent and project notes
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+.claude/
+PLAN.md
+ML_Job_Monitor_Spec.v1.md
+
+# run outputs
+runs/
+state/

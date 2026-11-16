@@ -1,0 +1,121 @@
+"""Append-only audit log: one JSON line per decision or outcome.
+
+Line schema (all keys always present on a decision line):
+  {"ts", "run_id", "attempt", "kind", "situation_key", "policy_input", "decision",
+   "rule_decision", "verdict", "executed", "outcome"}
+`kind` is "decision" | "initial_submit" | "owed_retry" | "intent" | "outcome".
+Non-decision lines have policy_input/decision/rule_decision/verdict = null.
+Outcome lines are `{"ts","run_id","attempt","kind":"outcome","outcome":{...}}`.
+
+Secrets: environment variables are never recorded wholesale (only the key names the
+monitor itself set, via `env_keys`), and every string is scrubbed for secret-looking text.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from typing import Any, Iterator, Optional
+
+from .types import to_jsonable
+
+_SECRET_KEY = re.compile(
+    r"(^|_)(api_?key|secret|token|password|passwd|credentials?|authorization|auth)($|_)", re.I
+)
+_SECRET_VALUE = [
+    re.compile(r"sk-[A-Za-z0-9_\-]{16,}"),
+    re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"),
+    re.compile(r"AKIA[0-9A-Z]{16}"),
+    re.compile(r"xox[abprs]-[A-Za-z0-9-]{10,}"),
+    re.compile(r"(?i)bearer\s+[A-Za-z0-9._\-]{12,}"),
+]
+_ASSIGN = re.compile(
+    r"(?i)\b([A-Za-z0-9_]*(?:api_?key|secret|token|passw(?:or)?d|credential|authorization)[A-Za-z0-9_]*)(\s*[=:]\s*)(\S+)"
+)
+REDACTED = "[REDACTED]"
+
+
+def scrub(obj: Any) -> Any:
+    """Recursively redact secret-looking strings and values under secret-looking keys.
+    A dict under the key "env" is replaced by its sorted key names."""
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            ks = str(k)
+            if ks == "env" and isinstance(v, dict):
+                out["env_keys"] = sorted(str(x) for x in v)
+            elif _SECRET_KEY.search(ks) and isinstance(v, str):
+                out[ks] = REDACTED
+            else:
+                out[ks] = scrub(v)
+        return out
+    if isinstance(obj, (list, tuple)):
+        return [scrub(x) for x in obj]
+    if isinstance(obj, str):
+        s = obj
+        for pat in _SECRET_VALUE:
+            s = pat.sub(REDACTED, s)
+        return _ASSIGN.sub(lambda m: f"{m.group(1)}{m.group(2)}{REDACTED}", s)
+    return obj
+
+
+def audit_path(state_dir: str, run_id: str) -> str:
+    return os.path.join(state_dir, f"{run_id}.audit.jsonl")
+
+
+def append(state_dir: str, record: dict) -> None:
+    """Scrub, append one line, flush and fsync."""
+    os.makedirs(state_dir, exist_ok=True)
+    line = json.dumps(scrub(to_jsonable(record)), sort_keys=True, allow_nan=False)
+    with open(audit_path(state_dir, record["run_id"]), "a", encoding="utf-8") as fh:
+        fh.write(line + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
+
+
+def record(
+    *,
+    ts: float,
+    run_id: str,
+    attempt: int,
+    kind: str = "decision",
+    situation_key: Optional[str] = None,
+    policy_input: Any = None,
+    decision: Any = None,
+    rule_decision: Any = None,
+    verdict: Any = None,
+    executed: Optional[dict] = None,
+    outcome: Optional[dict] = None,
+) -> dict:
+    return {
+        "ts": ts,
+        "run_id": run_id,
+        "attempt": attempt,
+        "kind": kind,
+        "situation_key": situation_key,
+        "policy_input": policy_input,
+        "decision": decision,
+        "rule_decision": rule_decision,
+        "verdict": verdict,
+        "executed": executed,
+        "outcome": outcome,
+    }
+
+
+def outcome_record(*, ts: float, run_id: str, attempt: int, outcome: dict) -> dict:
+    return {"ts": ts, "run_id": run_id, "attempt": attempt, "kind": "outcome", "outcome": outcome}
+
+
+def read(path: str) -> Iterator[dict]:
+    """Yield audit lines, skipping a torn final line."""
+    try:
+        fh = open(path, encoding="utf-8")
+    except FileNotFoundError:
+        return
+    with fh:
+        for line in fh:
+            try:
+                yield json.loads(line)
+            except ValueError:
+                continue
