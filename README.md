@@ -77,7 +77,7 @@ The collect stage reads five read-only sources through one interface (`mljobwatc
 | `resources` | `sinfo -N` state and reason for the job's nodes only, `sacct` `MaxRSS` and `State`, GPU XID count from a node probe | `node_unhealthy`, `memory_exhausted`, `gpu_xid` |
 | `training` | bounded tails of `metrics.jsonl` and rank logs (no Slurm calls) | `metrics_stalled`, `nonfinite_loss` |
 | `process` | per-rank heartbeat files; when one is stale or metrics are quiet, an on-node check with `srun --jobid=<id> --overlap` (process state, CPU-time growth, optional `py-spy dump`) | `heartbeat_stale`, `process_dead`, `process_stopped`, `process_idle` |
-| `storage` | checkpoint manifest, whether the newest checkpoints look loadable, free space, Lustre quota, storage errors in the logs | `checkpoint_unloadable`, `disk_low`, `quota_near`, `storage_write_error` |
+| `storage` | checkpoint manifest, whether the newest checkpoints look loadable, free space, Lustre quota, storage errors in the logs | `checkpoint_unloadable`, `disk_low`, `quota_near`, `storage_io_error` |
 
 Each source has `snapshot(targets, now)`, `alerts()` and `tools()`. A failed query gives status `unknown`, never `ok`. A command that prints a maintenance notice gives `unavailable`, never a job failure. Every observation carries `source`, `run_id`, `job_id` and `observation_time`. Slow reads are cached: ping 30 s, partitions and nodes 60 s, free space and quota 300 s.
 
@@ -182,22 +182,47 @@ The monitor needs only these files and behaviours from a training script:
 
 ## Evaluation harness
 
-`workload/` is a small PyTorch MLP trainer with fault injection, used to test the monitor and compare policies. Faults come from a JSON file named by `MLJW_FAULT_FILE`, kept outside the run directory so neither the monitor nor the logs see it. Injection never logs the fault name. Fault kinds (`workload/faults.py`): `crash`, `exception`, `corrupt_checkpoint`, `transient_load_error`, `hang`, `nan_persistent`, `nan_once`, `ddp_worker_loss`, `ddp_collective_mismatch`, `bad_node`. See `workload/README.md` for the file format and for running on PyTorch on Delta.
+The harness lives in `mljobwatch.eval`. It runs the spec's fault matrix (fault type × injected rank × injection step × trials) for the three conditions `naive`, `rules` and `llm`. All three share the evidence builder, sources, guard, budgets, fix menu and verification; only the policy changes.
 
-Replay re-runs a policy and the guard over the decisions stored in an audit file, with no cluster needed:
+```bash
+python -m mljobwatch.eval run      --out ev --trials 5            # add --mock-llm to run the llm condition without an API key
+python -m mljobwatch.eval replay   --out ev --k 5                 # offline, K identical replays per decision
+python -m mljobwatch.eval score    --out ev [--prices prices.json] # writes ev/summary.json and ev/report.md
+python -m mljobwatch.eval validate --out ev                       # blinding check (exit 1 on a leak)
+```
+
+- **Simulated cluster** (`eval/sim_backend.py`). Slurm and the five sources in plain Python, with no `sbatch` and no GPU. A simulated trainer writes the real contract files, so the real evidence builder, policies, guard and verification run unchanged. It models:
+  - queue wait, kept separate from run time
+  - node placement and `--exclude`
+  - time limits, with a checkpoint at the USR1 signal
+  - checkpoint resume and real step progress
+  - DDP cascades
+  - the node-failure chain (dead process → stalled logs → `down*` → `NODE_FAIL`)
+  - scheduler maintenance notices
+- **Faults** (`eval/catalog.py`): every MVP fault in the spec, plus `time_limit_hit`, `preempt`, `node_loss` and `mem_overrun`. There are also three healthy-but-suspicious negative controls: `eval_pause`, `slow_checkpoint` and `scheduler_maintenance`. The expected actions are written by hand from the spec's table.
+- **Blinding.**
+  - Every trial gets a random run id. The fault lives only in memory and in the scorer-only manifest, `ev/scorer/ground_truth.json`, which also records the exact `fault_injected_at`.
+  - After a run, the validator scans everything the monitor could see: paths, run files, job names, comments, alerts, snapshots and evidence records. It fails on any fault label, cell id or ground-truth field name.
+- **Event-driven passes.** Cluster health events (a node going down) reach the monitor as external alerts, followed by a pass for that run only.
+- **Provenance**: `ev/provenance.json` holds the git commit, resolved config, model id and prompt hash.
+- **Metrics** (`eval/scorer.py`; the exact definitions are in `summary.json` and at the end of `report.md`):
+  - primary: verified recovery rate, action accuracy (with the fix kind), false-escalation rate, unnecessary retries, wasted GPU-hours
+  - detection: latency to the first alert and to the decision, missed faults, false alerts, alerts per incident
+  - secondary: time to verified recovery (queue wait reported separately), diagnosis latency, tokens and USD per decision, fallback and timeout rates, guard override rate per policy, decision stability across K replays
+- **`--mock-llm`** is a deterministic stand-in for smoke tests and CI. Its scores mean nothing.
+- **`--prices`** maps a model id to `{"input_per_mtok": USD, "output_per_mtok": USD}`. Without it, cost shows as empty.
+
+Real cluster: `python -m mljobwatch.eval live-prepare --out ev --run-root /scratch/.../runs --sbatch-template workload/train.sbatch --workload-dir /path/to/workload` writes, per condition, blinded `run.yaml` files in `ev/<condition>/runs.d/`. It also writes one launcher per run (`ev/launchers/`), which exports `RUN_DIR` and `MLJW_FAULT_FILE`, and one fault file per run (`ev/scorer/live/`). Then, for each condition, run `mljobwatch loop --runs ev/<condition>/runs.d --state-dir ev/<condition>/state --policy <condition> --act`. Afterwards, `live-collect` reads each fault's injection time (the workload writes `<marker_dir>/injected_at` when the fault first fires) and the `sacct` accounting, and `score` works as above.
+
+The workload (`workload/`) is a small PyTorch MLP trainer with fault injection. Faults come from a JSON file named by `MLJW_FAULT_FILE`, kept outside the run directory so neither the monitor nor the logs see it, and injection never logs the fault name. Fault kinds (`workload/faults.py`): `crash`, `exception`, `corrupt_checkpoint`, `transient_load_error`, `hang`, `nan_persistent`, `nan_once`, `ddp_worker_loss`, `ddp_collective_mismatch`, `bad_node`, and the negative controls `eval_pause` and `slow_checkpoint` (with `pause_s`). See `workload/README.md` for the file format and for running on PyTorch on Delta.
+
+Single-file replay re-runs a policy and the guard over the decisions in one audit file, with no cluster needed:
 
 ```bash
 python -m mljobwatch.replay /path/to/state/my-run.audit.jsonl --policy naive --out replay.jsonl
 ```
 
-Options: `--policy {rules,naive,llm,recorded}`, `--model`, `--repeat N` (for stability checks), `--out` (default stdout). Replay needs no cluster and no live files: tools answer from the snapshot stored in each decision line. `--policy recorded` plays back the stored model replies, which reproduces a recorded LLM decision exactly.
-
-Scoring is a Python API in `mljobwatch.evalkit.score` (there is no command line for it). `score(records, truth)` takes audit lines and a ground-truth file of the form `{"runs": {"<run_id>": {"recoverable": true, "expected_actions": ["retry", ...]}}}`, where `expected_actions[i]` is the expected action after attempt `i+1`. It returns action accuracy, false-escalation rate, unnecessary retries, verified recovery rate and guard override rate; `stability()` compares repeated replays.
-
-```python
-from mljobwatch.evalkit.score import load_audit, load_ground_truth, score
-print(score(load_audit("/path/to/state/my-run.audit.jsonl"), load_ground_truth("/path/to/truth.json")))
-```
+Options: `--policy {rules,naive,llm,recorded}`, `--provider`, `--model`, `--repeat N`, `--out` (default stdout). Tools answer from the snapshot stored in each decision line. `--policy recorded` plays back the stored model replies, which reproduces a recorded LLM decision exactly. The older Python API `mljobwatch.evalkit.score` still works.
 
 Tests:
 
@@ -212,7 +237,7 @@ The slow suite and `tests/workload` need an interpreter with PyTorch (`MLJW_TORC
 
 Early (version 0.1.0). Covered by unit tests and end-to-end tests against a local fake Slurm. Run live on an NCSA Delta GPU partition for single-GPU faults (crash, exception, transient checkpoint load error, corrupt checkpoint, one-off NaN, persistent NaN, bad node, hang) with the rules policy.
 
-Not yet verified live: 2-GPU DDP faults, and the LLM policy against the real API. No benchmark results are published yet.
+Not yet verified live: 2-GPU DDP faults, the LLM policy against a real API, and the on-node process checks (`srun --overlap`, `py-spy`, XID). The evaluation harness runs on the simulated cluster; no benchmark results from a real cluster are published yet.
 
 Not yet:
 

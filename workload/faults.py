@@ -2,7 +2,14 @@
 
 Driven by $MLJW_FAULT_FILE, a JSON file that lives OUTSIDE the run directory:
   {"kind": str, "step": int, "rank": int|null, "once": bool|null,
-   "marker_dir": str, "nodes": [str, ...]}
+   "marker_dir": str, "nodes": [str, ...], "pause_s": float}
+
+When a fault first fires, the time is written to <marker_dir>/injected_at (epoch seconds),
+also outside the run directory. Only the evaluation scorer reads it.
+
+Negative controls (healthy but suspicious): "eval_pause" pauses training for pause_s at
+`step` (a long evaluation); "slow_checkpoint" makes the first checkpoint write at or after
+`step` take pause_s longer.
 
 Nothing in here logs or raises with a message that names the fault. Faults that should
 look like ordinary bugs (wrong-shaped batch, NaN in data, a read error) are expressed as
@@ -36,6 +43,8 @@ KINDS = (
     "ddp_worker_loss",
     "ddp_collective_mismatch",
     "bad_node",
+    "eval_pause",
+    "slow_checkpoint",
 )
 
 _DEFAULT_ONCE = {
@@ -49,6 +58,8 @@ _DEFAULT_ONCE = {
     "ddp_worker_loss": True,
     "ddp_collective_mismatch": False,
     "bad_node": False,
+    "eval_pause": True,
+    "slow_checkpoint": True,
 }
 
 _DEFAULT_RANK = {"ddp_worker_loss": 1, "ddp_collective_mismatch": 1}
@@ -62,6 +73,7 @@ class Spec:
     once: bool = False
     marker_dir: Optional[str] = None
     nodes: list[str] = field(default_factory=list)
+    pause_s: float = 0.0
 
 
 def load_spec(path: Optional[str] = None) -> Optional[Spec]:
@@ -84,6 +96,7 @@ def load_spec(path: Optional[str] = None) -> Optional[Spec]:
         once=_DEFAULT_ONCE[kind] if once is None else bool(once),
         marker_dir=d.get("marker_dir") or os.path.join(os.path.dirname(os.path.abspath(path)), "markers"),
         nodes=[n.split(".")[0] for n in d.get("nodes") or []],
+        pause_s=float(d.get("pause_s") or 0.0),
     )
 
 
@@ -104,10 +117,24 @@ class Hooks:
         s = self.spec
         return s is not None and (s.rank is None or s.rank == self.rank)
 
+    def _injected(self) -> None:
+        """Record the first time any fault fired (scorer only; outside the run directory)."""
+        s = self.spec
+        if s is None or not s.marker_dir:
+            return
+        os.makedirs(s.marker_dir, exist_ok=True)
+        try:
+            fd = os.open(os.path.join(s.marker_dir, "injected_at"), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            return
+        with os.fdopen(fd, "w") as f:
+            f.write(f"{time.time():.6f}\n")
+
     def _claim(self) -> bool:
         """True if the fault should fire now. once-faults fire for one process, one time."""
         s = self.spec
         if not s.once:
+            self._injected()
             return True
         os.makedirs(s.marker_dir, exist_ok=True)
         tag = hashlib.sha1(json.dumps([s.kind, s.step, s.rank]).encode()).hexdigest()[:12]
@@ -116,6 +143,7 @@ class Hooks:
         except FileExistsError:
             return False
         os.close(fd)
+        self._injected()
         return True
 
     # -- hooks
@@ -126,6 +154,7 @@ class Hooks:
         k = s.kind
         if k == "nan_persistent":
             if step >= s.step:
+                self._injected()
                 for g in optimizer.param_groups:
                     g["lr"] = 1e30
             return
@@ -147,6 +176,7 @@ class Hooks:
                 with open(p) as f:
                     nodes = [f.read().strip()]
             if host in nodes and step >= s.step and (s.rank is None or s.rank == self.rank):
+                self._injected()
                 _die()
             return
         if step != s.step or not self._mine():
@@ -166,12 +196,22 @@ class Hooks:
             if self._claim():
                 while True:
                     time.sleep(3600)
+        elif k == "eval_pause":
+            if self._claim():
+                time.sleep(s.pause_s)
+
+    def before_checkpoint(self, step: int) -> None:
+        """Negative control: the first checkpoint write at or after `step` is slow."""
+        s = self.spec
+        if s is not None and s.kind == "slow_checkpoint" and step >= s.step and self._mine() and self._claim():
+            time.sleep(s.pause_s)
 
     def edit_batch(self, step: int, x, y):
         s = self.spec
         if s is None or step != s.step or not self._mine():
             return x, y
         if s.kind == "exception":
+            self._injected()
             return x[:, :-1], y  # trailing feature missing: the model rejects the shape
         if s.kind == "nan_once" and self._claim():
             x = x.clone()

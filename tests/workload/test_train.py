@@ -303,3 +303,26 @@ def test_no_fault_file_is_noop(dirs):
     run, tmp = dirs
     r = run_train(run, "--steps", "5", "--log-every", "5", env={"MLJW_FAULT_FILE": str(tmp / "absent.json")})
     assert r.returncode == 0
+
+
+def test_fault_records_injection_time_outside_run_dir(dirs):
+    run, tmp = dirs
+    before = time.time()
+    r = run_train(run, *BASE, fault={"kind": "crash", "step": 12}, tmp=tmp)
+    assert r.returncode != 0
+    t = float((tmp / "markers" / "injected_at").read_text())
+    assert before <= t <= time.time()
+    assert not any("injected" in p.name for p in Path(run).rglob("*"))
+
+
+@pytest.mark.parametrize("kind", ["eval_pause", "slow_checkpoint"])
+def test_negative_controls_pause_but_finish(dirs, kind):
+    run, tmp = dirs
+    r = run_train(run, *BASE, "--step-sleep", "0.01", fault={"kind": kind, "step": 15, "pause_s": 1.5}, tmp=tmp)
+    assert r.returncode == 0, r.stderr
+    walls = [m["wall_time"] for m in metrics(run)]
+    assert max(b - a for a, b in zip(walls, walls[1:])) >= 1.4
+    assert metrics(run)[-1]["step"] == 40 and all(m["finite"] for m in metrics(run))
+    assert (tmp / "markers" / "injected_at").exists()
+    text = log_text(run).lower()
+    assert not any(w in text for w in ("eval_pause", "slow_checkpoint", "pause_s"))

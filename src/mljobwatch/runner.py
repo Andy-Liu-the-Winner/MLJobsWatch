@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import fcntl
 import os
+import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional, Sequence
 
@@ -427,7 +428,9 @@ def _process(w: _Work, slurm, policy, rule_policy, state_dir, act, now, deps, ca
             report.errors.append(f"{run.run_id}: decision snapshot: {type(e).__name__}: {e}")
     inp = PolicyInput(evidence=ev, history=tuple(st.attempts), budget=w.budget, findings=w.findings, run=run,
                       snapshot=snapshot)
+    t_rule = time.perf_counter()
     rule_dec = rule_policy.decide(inp)
+    rule_dec = _with_latency(rule_dec, time.perf_counter() - t_rule)
     if policy is rule_policy:
         dec = rule_dec
     else:
@@ -442,7 +445,9 @@ def _process(w: _Work, slurm, policy, rule_policy, state_dir, act, now, deps, ca
             if is_llm:
                 st.llm_calls.append(now)
             try:
+                t_pol = time.perf_counter()
                 dec = policy.decide(inp)
+                dec = _with_latency(dec, time.perf_counter() - t_pol)
             except Exception as e:  # a broken policy must not stop recovery: use the rules
                 dec = dataclasses.replace(rule_dec, meta={**rule_dec.meta, "fallback": f"policy error: {type(e).__name__}"})
     llm_trace = dec.meta.get("trace")
@@ -498,6 +503,13 @@ def _process(w: _Work, slurm, policy, rule_policy, state_dir, act, now, deps, ca
         st.last_action = f"{verdict.action.value}(dry-run)"
         st.save()
     return bool(res.get("job_id")) and res.get("performed", False)
+
+
+def _with_latency(dec: Decision, seconds: float) -> Decision:
+    """Record the policy's decision time unless the policy recorded its own."""
+    if "latency_s" in dec.meta:
+        return dec
+    return dataclasses.replace(dec, meta={**dec.meta, "latency_s": round(seconds, 6)})
 
 
 def _prev(st: RunState) -> Optional[AttemptSummary]:
