@@ -62,6 +62,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     lp.add_argument("--sbatch-template", required=True, help="for example workload/train.sbatch")
     lp.add_argument("--workload-dir", required=True, help="directory holding train.py")
     lp.add_argument("--faults")
+    lp.add_argument("--positions", help="before_first_checkpoint,after_first_checkpoint")
     lp.add_argument("--conditions", default="naive,rules,llm")
     lp.add_argument("--trials", type=int, default=5)
     lp.add_argument("--seed", type=int, default=0)
@@ -90,7 +91,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
             truth = prepare(args.out, args.run_root, args.sbatch_template, args.workload_dir,
                             faults=_csv(args.faults), conditions=_csv(args.conditions) or [],
-                            n_trials=args.trials, seed=args.seed, negative_controls=not args.no_negative_controls)
+                            n_trials=args.trials, seed=args.seed, positions=_csv(args.positions),
+                            negative_controls=not args.no_negative_controls)
             print(f"prepared {len(truth)} runs; next, per condition: mljobwatch loop --runs "
                   f"{args.out}/<condition>/runs.d --state-dir {args.out}/<condition>/state --policy <condition> --act")
             return 0
