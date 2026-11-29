@@ -8,6 +8,9 @@ import orch_stubs as S
 
 
 def make_run(run_id="r1", prio=0, **kw):
+    # decide on the first pass that sees a change (these tests predate incident grouping)
+    kw.setdefault("debounce_s", 0)
+    kw.setdefault("decision_window_s", 0)
     return RunConfig(
         run_id=run_id, sbatch_script="/x/train.sbatch", run_dir="/x", metrics_path="/x/m.jsonl",
         manifest_path="/x/c.json", log_glob="/x/{job_id}.log", team_priority=prio,

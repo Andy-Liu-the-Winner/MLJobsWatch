@@ -1,4 +1,4 @@
-"""mljobwatch command line: pass, loop, status, register, resolve.
+"""mljobwatch command line: pass, loop, status, register, resolve, alert.
 
 Exit codes for `pass`/`loop`: 0 clean, 1 degraded (Slurm blind, no heartbeat), 2 something
 escalated or needs a human this pass (takes precedence over 1).
@@ -79,6 +79,8 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--policy", choices=["rules", "naive", "llm"], default="rules")
     p.add_argument("--model", default=None)
     p.add_argument("--max-submitted", type=int, default=8)
+    p.add_argument("--only", action="append", default=None, metavar="RUN_ID",
+                   help="pass over these runs only (an event-driven pass after an alert); repeatable")
 
 
 def _print_report(rep: PassReport, out) -> None:
@@ -128,6 +130,13 @@ def main(
     g = rs.add_mutually_exclusive_group(required=True)
     g.add_argument("--job-id")
     g.add_argument("--abandon", action="store_true", help="the submission never happened")
+    al = sub.add_parser("alert", help="post an alert for a run; the next pass that reaches it reads it")
+    al.add_argument("run_id")
+    al.add_argument("--state-dir", required=True)
+    al.add_argument("--source", required=True, choices=["scheduler", "resources", "training", "process", "storage"])
+    al.add_argument("--name", required=True, help="snake_case alert name, e.g. node_unhealthy")
+    al.add_argument("--detail", default="")
+    al.add_argument("--severity", choices=["info", "warning", "critical"], default="warning")
     args = ap.parse_args(argv)
 
     try:
@@ -150,6 +159,16 @@ def main(
                 s.attempt, s.job_id, s.submitted_by_monitor = args.attempt, str(args.job_id), False
             s.save()
             print(format_status(s), file=out)
+            return 0
+        if args.cmd == "alert":
+            from .sources.external import BadAlert, post_alert
+
+            try:
+                path = post_alert(args.state_dir, args.run_id, args.source, args.name, args.detail, args.severity)
+            except BadAlert as e:
+                print(f"error: {e}", file=sys.stderr)
+                return 3
+            print(f"alert queued: {path}", file=out)
             return 0
         if args.cmd == "resolve":
             s = load_state(args.state_dir, args.run_id, create=False)
@@ -175,7 +194,7 @@ def main(
         while True:
             try:
                 rep = run_pass(runs, slurm, policy, rule_policy, args.state_dir, args.act, clock(),
-                               deps=deps, max_submitted=args.max_submitted)
+                               deps=deps, max_submitted=args.max_submitted, only=args.only)
             except PassLocked:
                 print("another pass holds the state-dir lock", file=out)
                 rep = None

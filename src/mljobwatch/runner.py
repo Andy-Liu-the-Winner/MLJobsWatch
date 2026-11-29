@@ -8,7 +8,9 @@ import os
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional, Sequence
 
-from . import actions, audit, verify
+from . import actions, audit, incidents, verify
+from .sources import external
+from .sources.hub import ObservationHub, RunObservation, default_hub
 from .state import RunState, StateError, atomic_write_text, load_state
 from .types import (
     Action,
@@ -98,6 +100,7 @@ class _Work:
     findings: tuple = ()
     budget: Any = None
     key: Optional[str] = None
+    obs: Optional[RunObservation] = None
 
 
 def situation_key(attempt: int, job_phase: JobPhase, job_state: str, findings: Sequence[Any]) -> str:
@@ -123,13 +126,16 @@ def run_pass(
     max_submitted: int = 8,
     intent_grace_s: float = actions.INTENT_GRACE_S,
     cancel_stale_s: float = actions.CANCEL_STALE_S,
+    hub: Optional[ObservationHub] = None,
+    only: Optional[Sequence[str]] = None,
 ) -> PassReport:
     """Observe every run, decide where the situation changed, act (only if `act`).
 
     `max_submitted` caps monitor-submitted jobs that are pending or running; submissions
     beyond it are deferred as owed retries and made on a later pass. A cancel that was
     accepted but left the job non-terminal for `cancel_stale_s` flags the run as needing
-    attention.
+    attention. `hub` reads the five observation sources (default: `default_hub(slurm)`).
+    `only` limits the pass to these run ids (an event-driven pass for an alerted run).
     """
     deps = deps or default_deps()
     os.makedirs(state_dir, exist_ok=True)
@@ -140,21 +146,41 @@ def run_pass(
         lock.close()
         raise PassLocked(state_dir) from None
     try:
-        return _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_submitted, intent_grace_s, cancel_stale_s)
+        hub = hub or default_hub(slurm, state_dir)
+        if only is not None:
+            wanted = set(only)
+            runs = [r for r in runs if r.run_id in wanted]
+        return _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_submitted, intent_grace_s, cancel_stale_s, hub)
     finally:
         fcntl.flock(lock, fcntl.LOCK_UN)
         lock.close()
 
 
-def _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_submitted, grace, stale_s) -> PassReport:
+def _peek_job_ids(runs, state_dir) -> list[str]:
+    ids = []
+    for run in runs:
+        try:
+            st = load_state(state_dir, run.run_id, create=False)
+        except StateError:
+            continue
+        if st is not None and st.job_id:
+            ids.append(st.job_id)
+    return ids
+
+
+def _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_submitted, grace, stale_s, hub) -> PassReport:
     report = PassReport()
     work: list[_Work] = []
     active = 0
+    try:
+        hub.begin_pass(_peek_job_ids(runs, state_dir), now)
+    except Exception as e:  # sources must never stop a pass; jobs fall back to slurm.query
+        report.errors.append(f"observation hub: {type(e).__name__}: {e}")
     for run in runs:
         rr = RunReport(run.run_id)
         report.runs.append(rr)
         try:
-            w, is_active = _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s)
+            w, is_active = _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s, hub)
         except SlurmUnavailable as e:
             _degrade(report, rr, f"slurm unavailable ({e})")
             continue
@@ -173,7 +199,7 @@ def _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_s
     for w in sorted(work, key=order):
         rr = w.report
         try:
-            submitted = _process(w, slurm, policy, rule_policy, state_dir, act, now, deps, active >= max_submitted, report)
+            submitted = _process(w, slurm, policy, rule_policy, state_dir, act, now, deps, active >= max_submitted, report, hub)
         except SlurmUnavailable as e:
             _degrade(report, rr, f"slurm unavailable during action ({e})")
             continue
@@ -185,6 +211,10 @@ def _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_s
             active += 1
             report.submitted.append(w.run.run_id)
 
+    try:
+        hub.end_pass()
+    except Exception as e:
+        report.errors.append(f"observation hub: {type(e).__name__}: {e}")
     if not report.degraded:
         atomic_write_text(os.path.join(state_dir, HEARTBEAT), f"{now}\n")
         report.heartbeat_written = True
@@ -194,7 +224,7 @@ def _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_s
 # --------------------------------------------------------------------------- observe
 
 
-def _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s=actions.CANCEL_STALE_S):
+def _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s=actions.CANCEL_STALE_S, hub=None):
     """Load state, resolve intents, query Slurm, build evidence, verify. Returns
     (work item or None, whether the run has an active monitor-submitted job)."""
     try:
@@ -235,7 +265,7 @@ def _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s=a
             return None, False
         return _Work(run, st, "initial", rr), False
 
-    info = slurm.query(st.job_id)
+    info = hub.job(st.job_id) if hub is not None else slurm.query(st.job_id)
     if info is None:
         _degrade(report, rr, f"job {st.job_id} unknown to slurm (not treating as gone)")
         return None, st.submitted_by_monitor
@@ -282,11 +312,39 @@ def _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s=a
             report.attention.append(run.run_id)
             rr.note = "needs attention: " + msg
         return None, is_active
+    ro = _observe_sources(hub, run, st, info, ev, now, report, state_dir)
     key = situation_key(st.attempt, info.phase, info.state, findings)
-    if key == st.decided_key or (not act and key == st.dry_key):
+    forced = bool(st.incident and st.incident.get("undecided"))
+    if (key == st.decided_key or (not act and key == st.dry_key)) and not forced:
+        st.save()
         rr.note = "situation unchanged"
         return None, is_active
-    return _Work(run, st, "decide", rr, ev, findings, budget, key), is_active
+    why = incidents.defer_reason(st.incident, info.phase, now, run, st.last_decision_at)
+    st.save()
+    if why:
+        rr.note = why
+        return None, is_active
+    return _Work(run, st, "decide", rr, ev, findings, budget, key, ro), is_active
+
+
+def _observe_sources(hub, run, st, info, ev, now, report, state_dir) -> Optional[RunObservation]:
+    """Read the five sources for this run, group their alerts into the run's incident, and
+    log each alert kind once per incident."""
+    if hub is None:
+        return None
+    try:
+        ro = hub.observe(run, st.job_id, info, ev, now)
+    except Exception as e:  # a broken source must not stop monitoring
+        report.errors.append(f"{run.run_id}: observation sources: {type(e).__name__}: {e}")
+        return None
+    ro.alerts += external.take_alerts(state_dir, run.run_id, st.job_id)
+    st.incident, st.incident_seq, new = incidents.update(
+        st.incident, st.incident_seq, ro.alerts, st.attempt, now, run.debounce_s)
+    for a in new:
+        audit.append(state_dir, audit.alert_record(
+            ts=now, run_id=run.run_id, attempt=st.attempt, alert=a.to_json(),
+            incident=st.incident["id"] if st.incident else None))
+    return ro
 
 
 def _verify_progress(run, st, info, ev, deps, state_dir, now) -> None:
@@ -322,7 +380,7 @@ def _verify_progress(run, st, info, ev, deps, state_dir, now) -> None:
 # --------------------------------------------------------------------------- act
 
 
-def _process(w: _Work, slurm, policy, rule_policy, state_dir, act, now, deps, capped, report) -> bool:
+def _process(w: _Work, slurm, policy, rule_policy, state_dir, act, now, deps, capped, report, hub=None) -> bool:
     """Handle one work item. Returns True if a job was submitted."""
     run, st, rr = w.run, w.state, w.report
     if w.kind in ("initial", "owed"):
@@ -361,15 +419,35 @@ def _process(w: _Work, slurm, policy, rule_policy, state_dir, act, now, deps, ca
         return True
 
     ev = w.evidence
-    inp = PolicyInput(evidence=ev, history=tuple(st.attempts), budget=w.budget, findings=w.findings, run=run)
+    snapshot = None
+    if hub is not None and w.obs is not None:
+        try:
+            snapshot = hub.decision_snapshot(w.obs, run, ev, now)
+        except Exception as e:
+            report.errors.append(f"{run.run_id}: decision snapshot: {type(e).__name__}: {e}")
+    inp = PolicyInput(evidence=ev, history=tuple(st.attempts), budget=w.budget, findings=w.findings, run=run,
+                      snapshot=snapshot)
     rule_dec = rule_policy.decide(inp)
     if policy is rule_policy:
         dec = rule_dec
     else:
-        try:
-            dec = policy.decide(inp)
-        except Exception as e:  # a broken policy must not stop recovery: use the rules
-            dec = dataclasses.replace(rule_dec, meta={**rule_dec.meta, "fallback": f"policy error: {type(e).__name__}"})
+        is_llm = getattr(policy, "name", "") == "llm"
+        allowed = True
+        if is_llm:
+            allowed, st.llm_calls = incidents.llm_budget(st.llm_calls, now, run.llm_calls_per_hour)
+        if not allowed:
+            dec = dataclasses.replace(rule_dec, policy_name=policy.name,
+                                      meta={**rule_dec.meta, "fallback": "rate_limited"})
+        else:
+            if is_llm:
+                st.llm_calls.append(now)
+            try:
+                dec = policy.decide(inp)
+            except Exception as e:  # a broken policy must not stop recovery: use the rules
+                dec = dataclasses.replace(rule_dec, meta={**rule_dec.meta, "fallback": f"policy error: {type(e).__name__}"})
+    llm_trace = dec.meta.get("trace")
+    if llm_trace is not None:
+        dec = dataclasses.replace(dec, meta={k: v for k, v in dec.meta.items() if k != "trace"})
     if dec.meta.get("fallback"):
         report.llm_fallbacks.append(f"{run.run_id}: {dec.meta['fallback']}")
     verdict = deps.guard_apply(dec, inp, rule_dec)
@@ -387,8 +465,13 @@ def _process(w: _Work, slurm, policy, rule_policy, state_dir, act, now, deps, ca
             rule_decision=to_jsonable(rule_dec),
             verdict=to_jsonable(verdict),
             executed=plan,
+            incident=incidents.summary(st.incident),
+            llm_trace=llm_trace,
         ),
     )
+    st.incident = incidents.mark_decided(st.incident, now)
+    if verdict.action is not Action.OBSERVE:
+        st.last_decision_at = now
     submit_like = verdict.action in (Action.RETRY, Action.RETRY_WITH_CHANGE)
     if act and verdict.action is not Action.OBSERVE and verdict.action is not Action.CANCEL_AND_RETRY:
         summ = deps.summarize(ev, _prev(st), run.nan_steps)

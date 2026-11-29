@@ -67,6 +67,32 @@ Findings the detectors raise, on top of Slurm job state:
 
 Failure types the rules policy and fault set cover: process crash, deterministic exception, transient or corrupt checkpoint load error, hang, one-off NaN, persistent NaN, wall-time and preemption, out of memory, and faulty node.
 
+## Observation sources and triggers
+
+The collect stage reads five read-only sources through one interface (`mljobwatch.sources`). The evaluation harness uses the same interface.
+
+| Source | Reads | Alerts it can raise |
+|---|---|---|
+| `scheduler` | `scontrol ping`, `sinfo` partitions, one batched `squeue` + `sacct` per pass | `job_failed`, `pending_blocked`, `scheduler_unavailable` |
+| `resources` | `sinfo -N` state and reason for the job's nodes only, `sacct` `MaxRSS` and `State`, GPU XID count from a node probe | `node_unhealthy`, `memory_exhausted`, `gpu_xid` |
+| `training` | bounded tails of `metrics.jsonl` and rank logs (no Slurm calls) | `metrics_stalled`, `nonfinite_loss` |
+| `process` | per-rank heartbeat files; when one is stale or metrics are quiet, an on-node check with `srun --jobid=<id> --overlap` (process state, CPU-time growth, optional `py-spy dump`) | `heartbeat_stale`, `process_dead`, `process_stopped`, `process_idle` |
+| `storage` | checkpoint manifest, whether the newest checkpoints look loadable, free space, Lustre quota, storage errors in the logs | `checkpoint_unloadable`, `disk_low`, `quota_near`, `storage_write_error` |
+
+Each source has `snapshot(targets, now)`, `alerts()` and `tools()`. A failed query gives status `unknown`, never `ok`. A command that prints a maintenance notice gives `unavailable`, never a job failure. Every observation carries `source`, `run_id`, `job_id` and `observation_time`. Slow reads are cached: ping 30 s, partitions and nodes 60 s, free space and quota 300 s.
+
+New optional `run.yaml` fields: `gpus` (1), `heartbeat_glob`, `heartbeat_stale_s` (300), `process_probe` (false), `py_spy` (false), `disk_min_free_gb` (2), `debounce_s` (45), `decision_window_s` (45), `llm_calls_per_hour` (20). `workload/run.yaml.example` shows them all.
+
+On-node checks are off unless the run sets `process_probe: true`. When on, they are capped at 2 per pass and 1 per run per 300 s. The bundled trainer writes heartbeat files to `heartbeat/<job_id>.rank<r>.json`; point `heartbeat_glob` at them.
+
+Triggers:
+
+- **Incidents.** Alerts for one run that arrive close together form one incident. A decision waits until the incident is `debounce_s` old (default 45 s), unless the job has already ended. So a node failure that shows up as a stale heartbeat, then stalled metrics, then `NODE_FAIL` leads to one decision. A new kind of alert after a decision triggers a new decision even if the job state did not change.
+- **Rate limits.** At most one non-observe decision per run per `decision_window_s` (default 45 s), and at most `llm_calls_per_hour` LLM calls per run (default 20). Above the cap the rules decide, and the audit records the fallback as `rate_limited`.
+- **Event-driven passes.** `mljobwatch alert RUN_ID --state-dir DIR --source resources --name node_unhealthy --detail "..."` queues an alert. `mljobwatch pass ... --only RUN_ID` runs a pass for that run only. Alerts are hints: the pass re-reads every source before it decides.
+
+Snapshots: every decision line in the audit log stores a snapshot of all five sources in `policy_input.snapshot`. This includes bounded copies of the run's log and metrics files, with secrets removed. The line also stores `llm_trace`: every model reply and every tool call with its exact result. The LLM's tools answer from that snapshot, both live and in replay. A line outside the stored copies returns `unavailable`.
+
 ## Safety model
 
 - **Observe-only by default.** Without `--act`, a pass reports what it would do and changes nothing.
@@ -162,7 +188,7 @@ Replay re-runs a policy and the guard over the decisions stored in an audit file
 python -m mljobwatch.replay /path/to/state/my-run.audit.jsonl --policy naive --out replay.jsonl
 ```
 
-Options: `--policy {rules,naive,llm}`, `--model`, `--repeat N` (for stability checks), `--out` (default stdout).
+Options: `--policy {rules,naive,llm,recorded}`, `--model`, `--repeat N` (for stability checks), `--out` (default stdout). Replay needs no cluster and no live files: tools answer from the snapshot stored in each decision line. `--policy recorded` plays back the stored model replies, which reproduces a recorded LLM decision exactly.
 
 Scoring is a Python API in `mljobwatch.evalkit.score` (there is no command line for it). `score(records, truth)` takes audit lines and a ground-truth file of the form `{"runs": {"<run_id>": {"recoverable": true, "expected_actions": ["retry", ...]}}}`, where `expected_actions[i]` is the expected action after attempt `i+1`. It returns action accuracy, false-escalation rate, unnecessary retries, verified recovery rate and guard override rate; `stability()` compares repeated replays.
 

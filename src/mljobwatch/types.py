@@ -95,6 +95,23 @@ class SlurmUnavailable(Exception):
     """Slurm did not answer (timeout, maintenance, controller down)."""
 
 
+class SlurmMaintenance(SlurmUnavailable):
+    """A Slurm command printed a maintenance notice instead of its normal output. The
+    scheduler is unavailable; this is never a job failure."""
+
+
+@dataclass(frozen=True)
+class NodeInfo:
+    name: str
+    state: str  # sinfo %T, lower case: "idle", "mixed", "allocated", "drained", "down*", ...
+    reason: Optional[str] = None  # sinfo %E
+
+    @property
+    def unhealthy(self) -> bool:
+        s = self.state.lower()
+        return any(w in s for w in ("drain", "down", "fail", "maint", "reboot", "not_responding"))
+
+
 @runtime_checkable
 class SlurmClient(Protocol):
     def query(self, job_id: str) -> Optional[SlurmJobInfo]:
@@ -143,6 +160,17 @@ class RunConfig:
     stall_seconds: int = 900
     nan_steps: int = 3  # consecutive non-finite logged steps before it counts
     budgets: BudgetLimits = field(default_factory=BudgetLimits)
+    # --- observation sources and event triggers (all optional; defaults keep old behaviour
+    # except the incident window, which the spec sets to 45 s)
+    gpus: int = 1  # GPUs per attempt, for GPU-hour accounting
+    debounce_s: int = 45  # incident grouping window: wait this long after the first alert
+    decision_window_s: int = 45  # at most one non-observe decision per run per window
+    llm_calls_per_hour: int = 20  # cap on LLM policy calls per run per hour (then: rules)
+    heartbeat_glob: Optional[str] = None  # per-rank heartbeat JSON files; may contain "{job_id}"
+    heartbeat_stale_s: int = 300  # a heartbeat older than this is stale
+    process_probe: bool = False  # allow `srun --overlap` on-node checks when a stall is suspected
+    py_spy: bool = False  # also take one `py-spy dump` of a worker during a probe
+    disk_min_free_gb: int = 2  # storage alert below this much free space in run_dir
 
 
 # --------------------------------------------------------------------------- evidence
@@ -278,6 +306,10 @@ class PolicyInput:
     budget: BudgetState
     findings: tuple[Finding, ...]
     run: RunConfig
+    # Decision-time snapshot of the five observation sources (see sources/hub.py):
+    # {"taken_at", "sources": {name: observation}, "alerts": [...], "files": {...}}.
+    # None for inputs built without the observation hub (older audit lines).
+    snapshot: Optional[dict[str, Any]] = None
 
 
 @dataclass(frozen=True)

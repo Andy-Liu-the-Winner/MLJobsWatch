@@ -18,3 +18,13 @@ budgets:
   same_root_entity_no_progress: 1
   job_no_progress: 3
   unknown_progress: 3
+# Observation sources and event triggers (all optional)
+gpus: 1                       # GPUs per attempt, for GPU-hour accounting
+heartbeat_glob: /path/to/MLJobsWatch/runs/demo-single/heartbeat/{job_id}.rank*.json
+heartbeat_stale_s: 300
+process_probe: false          # true allows `srun --jobid=<id> --overlap` checks when a stall is suspected
+py_spy: false
+disk_min_free_gb: 2
+debounce_s: 45                # incident grouping window
+decision_window_s: 45         # at most one non-observe decision per run per window
+llm_calls_per_hour: 20
