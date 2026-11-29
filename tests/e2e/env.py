@@ -42,6 +42,8 @@ class Env:
             log_glob=os.path.join(self.run_dir, "logs", "{job_id}.rank*.log"),
             allowed_fixes=tuple(FixKind), batch_size=32, mem_gb=16, max_mem_gb=64,
             max_walltime_s=86400, verify_steps=10, stall_seconds=300, nan_steps=3,
+            # decide on the first pass that sees a change (these tests predate incident grouping)
+            debounce_s=0, decision_window_s=0,
         )
         kw.update(run_kw)
         self.run = RunConfig(**kw)

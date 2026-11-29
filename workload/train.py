@@ -6,6 +6,8 @@ Run directory layout (all under --run-dir):
   checkpoints.json       manifest {"checkpoints": [{"step", "path"}, ...]} newest first, last K
   ckpt/ckpt_<step>.pt    checkpoints (temp file + fsync + os.replace)
   logs/<job_id>.rank<r>.log   per-rank log, every line timestamped
+  heartbeat/<job_id>.rank<r>.json   per-rank heartbeat {"rank","host","pid","step","time"},
+                         rewritten atomically every --heartbeat-every steps (0 = off)
 
 Environment: RESUME_FROM (checkpoint path), BATCH_SIZE (override), SLURM_JOB_ID,
 WORLD_SIZE/RANK/LOCAL_RANK (torchrun), PG_TIMEOUT_S (process group timeout, default 600).
@@ -172,7 +174,11 @@ def main(argv=None) -> int:
     p.add_argument("--lr", type=float, default=0.01)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--step-sleep", type=float, default=0.0)
+    p.add_argument("--heartbeat-every", type=int, default=None,
+                   help="steps between heartbeat files (default: --log-every; 0 = off)")
     a = p.parse_args(argv)
+    if a.heartbeat_every is None:
+        a.heartbeat_every = a.log_every
 
     world = int(os.environ.get("WORLD_SIZE", "1"))
     rank = int(os.environ.get("RANK", "0"))
@@ -244,8 +250,24 @@ def run(a, log, run_dir, world, rank, local_rank, batch_size, stop) -> int:
         start = int(ck["step"])
     log.line(f"resumed_from_step={start}")
 
+    import socket
+
+    hb_path = os.path.join(run_dir, "heartbeat", f"{os.environ.get('SLURM_JOB_ID', 'local')}.rank{rank}.json")
+    host = (os.environ.get("SLURMD_NODENAME") or socket.gethostname()).split(".")[0]
+
+    def heartbeat(step: int) -> None:
+        if not a.heartbeat_every:
+            return
+        rec = {"rank": rank, "host": host, "pid": os.getpid(), "step": step, "time": time.time()}
+        os.makedirs(os.path.dirname(hb_path), exist_ok=True)
+        tmp = f"{hb_path}.tmp"
+        with open(tmp, "w") as f:
+            f.write(json.dumps(rec))
+        os.replace(tmp, hb_path)
+
     last_saved = start if resume else -1
     done = start
+    heartbeat(done)
     while done < a.steps:
         hooks.step_start(done, opt, newest)
         x, y = make_batch(a.seed, done, rank, batch_size, device)
@@ -259,6 +281,8 @@ def run(a, log, run_dir, world, rank, local_rank, batch_size, stop) -> int:
         done += 1
         if a.step_sleep:
             time.sleep(a.step_sleep)
+        if a.heartbeat_every and done % a.heartbeat_every == 0:
+            heartbeat(done)
 
         lv = float(loss.detach())
         finite = lv == lv and lv not in (float("inf"), float("-inf"))

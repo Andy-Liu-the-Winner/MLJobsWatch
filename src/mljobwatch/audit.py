@@ -2,8 +2,14 @@
 
 Line schema (all keys always present on a decision line):
   {"ts", "run_id", "attempt", "kind", "situation_key", "policy_input", "decision",
-   "rule_decision", "verdict", "executed", "outcome"}
-`kind` is "decision" | "initial_submit" | "owed_retry" | "intent" | "outcome".
+   "rule_decision", "verdict", "executed", "outcome", "incident", "llm_trace"}
+`kind` is "decision" | "initial_submit" | "owed_retry" | "intent" | "outcome" | "alert".
+On a decision line, `policy_input.snapshot` holds the decision-time snapshot of the five
+observation sources (with bounded file copies), `incident` summarizes the alert group that
+triggered it, and `llm_trace` holds every LLM reply and tool call with its exact result
+(null for non-LLM policies).
+Alert lines are `{"ts","run_id","attempt","kind":"alert","alert":{...},"incident": id}`,
+one per alert kind per incident.
 Non-decision lines have policy_input/decision/rule_decision/verdict = null.
 Outcome lines are `{"ts","run_id","attempt","kind":"outcome","outcome":{...}}`.
 
@@ -87,6 +93,8 @@ def record(
     verdict: Any = None,
     executed: Optional[dict] = None,
     outcome: Optional[dict] = None,
+    incident: Optional[dict] = None,
+    llm_trace: Any = None,
 ) -> dict:
     return {
         "ts": ts,
@@ -100,7 +108,14 @@ def record(
         "verdict": verdict,
         "executed": executed,
         "outcome": outcome,
+        "incident": incident,
+        "llm_trace": llm_trace,
     }
+
+
+def alert_record(*, ts: float, run_id: str, attempt: int, alert: dict, incident: Optional[str]) -> dict:
+    return {"ts": ts, "run_id": run_id, "attempt": attempt, "kind": "alert", "alert": alert,
+            "incident": incident}
 
 
 def outcome_record(*, ts: float, run_id: str, attempt: int, outcome: dict) -> dict:

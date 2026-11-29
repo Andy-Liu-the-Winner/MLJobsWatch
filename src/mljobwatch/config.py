@@ -26,8 +26,15 @@ _INT_FIELDS = {
     "verify_steps": 1,
     "stall_seconds": 1,
     "nan_steps": 1,
+    "gpus": 1,
+    "debounce_s": 0,
+    "decision_window_s": 0,
+    "llm_calls_per_hour": 0,
+    "heartbeat_stale_s": 1,
+    "disk_min_free_gb": 0,
 }
-_KNOWN = set(_REQUIRED) | set(_INT_FIELDS) | {"allowed_fixes", "budgets"}
+_BOOL_FIELDS = ("process_probe", "py_spy")
+_KNOWN = set(_REQUIRED) | set(_INT_FIELDS) | set(_BOOL_FIELDS) | {"allowed_fixes", "budgets", "heartbeat_glob"}
 
 
 def _int(path: str, name: str, value: Any, minimum: int | None) -> int:
@@ -42,7 +49,8 @@ def load_run(path: str) -> RunConfig:
     """Parse and validate one run.yaml.
 
     Relative `run_dir` and `sbatch_script` resolve against the yaml file's directory;
-    relative `metrics_path`, `manifest_path` and `log_glob` resolve against `run_dir`.
+    relative `metrics_path`, `manifest_path`, `log_glob` and `heartbeat_glob` resolve against
+    `run_dir`.
     """
     path = str(path)
     try:
@@ -84,6 +92,16 @@ def load_run(path: str) -> RunConfig:
     for name, minimum in _INT_FIELDS.items():
         if data.get(name) is not None:
             kwargs[name] = _int(path, name, data[name], minimum)
+    for name in _BOOL_FIELDS:
+        if data.get(name) is not None:
+            if not isinstance(data[name], bool):
+                raise ConfigError(f"{path}: {name} must be true or false, got {data[name]!r}")
+            kwargs[name] = data[name]
+    hb = data.get("heartbeat_glob")
+    if hb is not None:
+        if not isinstance(hb, str) or not hb.strip():
+            raise ConfigError(f"{path}: heartbeat_glob must be a non-empty string")
+        kwargs["heartbeat_glob"] = under_run(hb)
     fixes = data.get("allowed_fixes") or []
     if not isinstance(fixes, list):
         raise ConfigError(f"{path}: allowed_fixes must be a list")

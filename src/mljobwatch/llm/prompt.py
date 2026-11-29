@@ -71,7 +71,10 @@ excerpts below or through the tools. Lines in the excerpts are shown as 'file:li
 Citations you did not see are discarded and your answer is then ignored.
 
 Tools: grep_log, read_lines and metrics_tail read this run's own files only and are limited \
-in number. Use them only if the excerpts are not enough.
+in number. Use them only if the excerpts are not enough. When a "Source status" section is \
+present, scheduler_status, node_status, training_status, process_status and storage_status \
+return the full observation of that source. A source with status unknown or unavailable \
+could not be read: treat it as missing information, never as healthy.
 
 You must finish by calling submit_decision exactly once with: action, fix (object with kind \
 and value, or null), failure_domain, retry_outlook, evidence_status, summary (one or two \
@@ -147,6 +150,18 @@ def render_input(inp: PolicyInput) -> str:
     o.append("\n".join(f"- {f.name} [{f.severity.value}]: {f.detail}" for f in inp.findings) or "none")
     o.append("\n## Permitted fixes for this run")
     o.append(_fix_menu(inp))
+    snap = inp.snapshot or {}
+    if snap.get("sources"):
+        o.append("\n## Source status (decision-time snapshot)")
+        for name in ("scheduler", "resources", "training", "process", "storage"):
+            obs = snap["sources"].get(name)
+            if obs is None:
+                continue
+            err = f" error={obs.get('error')!r}" if obs.get("error") else ""
+            o.append(f"- {name}: {obs.get('status')}{err}")
+        alerts = snap.get("alerts") or []
+        o.append("alerts: " + ("; ".join(f"{a['source']}/{a['name']} [{a['severity']}]: {a['detail']}"
+                                         for a in alerts[:20]) or "none"))
     o.append("\n## Log excerpts")
     if not ev.excerpts:
         o.append("none")

@@ -9,7 +9,11 @@ Schema (schema_version 1):
   verification (null | {"attempt","for_attempt","status": pending|verified|failed,"since"}),
   escalated (bool), escalated_at, needs_attention (str|null), last_heartbeat,
   decided_key / dry_key (situation keys already decided with / without --act),
-  last_state, last_step, last_action, failure_at.
+  last_state, last_step, last_action, failure_at,
+  incident (null | {"id","attempt","opened_at","last_alert_at","alerts":[source/name],
+  "decided_at","undecided"}), incident_seq (int), last_decision_at (time of the last
+  non-observe decision, for the per-run decision window), llm_calls (epoch times of LLM
+  policy calls in the last hour). Fields added later default when absent.
 pending_action = {"kind":"submit","attempt","nonce","comment","job_name","env_keys",
   "extra_args","reason","created_at","prev_job_id"}
 """
@@ -70,6 +74,10 @@ class RunState:
     last_step: Optional[int] = None
     last_action: Optional[str] = None
     failure_at: Optional[float] = None
+    incident: Optional[dict] = None
+    incident_seq: int = 0
+    last_decision_at: Optional[float] = None
+    llm_calls: list[float] = field(default_factory=list)
     path: Optional[str] = field(default=None, repr=False, compare=False)
 
     @property

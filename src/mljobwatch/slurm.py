@@ -8,9 +8,18 @@ from datetime import datetime
 from itertools import product
 from typing import Callable, Optional, Sequence
 
-from .types import JobPhase, SlurmClient, SlurmJobInfo, SlurmUnavailable
+from .types import (JobPhase, NodeInfo, SlurmClient, SlurmJobInfo, SlurmMaintenance,
+                    SlurmUnavailable)
 
 MAINTENANCE_MARKER = "Slurm Maintenance in Progress"
+# Lower-case phrases that mean a site wrapper replaced the command with a maintenance notice.
+MAINTENANCE_MARKERS = (
+    MAINTENANCE_MARKER.lower(),
+    "maintenance in progress",
+    "scheduled maintenance",
+    "system maintenance",
+    "slurm is currently unavailable",
+)
 
 # A runner executes argv with a timeout and returns (returncode, stdout, stderr).
 # It may raise subprocess.TimeoutExpired or OSError; RealSlurm maps those to
@@ -147,9 +156,28 @@ def parse_duration(text: str) -> Optional[int]:
     return days * 86400 + h * 3600 + mi * 60 + s
 
 
+def is_maintenance_notice(*texts: str) -> bool:
+    low = " ".join(t or "" for t in texts).lower()
+    return any(m in low for m in MAINTENANCE_MARKERS)
+
+
 def _check_banner(*texts: str) -> None:
-    if any(MAINTENANCE_MARKER in (t or "") for t in texts):
-        raise SlurmUnavailable("Slurm maintenance in progress")
+    if is_maintenance_notice(*texts):
+        raise SlurmMaintenance("Slurm maintenance in progress")
+
+
+def parse_mem_gb(text: str) -> Optional[float]:
+    """sacct MaxRSS ('123456K', '2.5G', '512M', '1T', '0') -> GB. Empty -> None."""
+    t = (text or "").strip()
+    m = re.fullmatch(r"([0-9.]+)([KMGTP]?)", t, re.I)
+    if not m:
+        return None
+    scale = {"": 1 / 1024 ** 3, "K": 1 / 1024 ** 2, "M": 1 / 1024, "G": 1.0, "T": 1024.0,
+             "P": 1024.0 ** 2}[m.group(2).upper()]
+    try:
+        return float(m.group(1)) * scale
+    except ValueError:
+        return None
 
 
 def _job_sort_key(job_id: str) -> tuple[int, str]:
@@ -255,6 +283,130 @@ class RealSlurm(SlurmClient):
             time_limit_s=parse_duration(row[7]),
         )
 
+    def query_many(self, job_ids: Sequence[str]) -> dict[str, Optional[SlurmJobInfo]]:
+        """One squeue call (and one sacct call for jobs squeue no longer shows) for many
+        jobs. Falls back to per-job `query` if the batched command is rejected (for example
+        an unknown id in the list on older Slurm). SlurmUnavailable when Slurm is down."""
+        ids = sorted({j for j in job_ids if j})
+        if not ids:
+            return {}
+        rc, out, err = self._run(["squeue", "-h", "-j", ",".join(ids), "-o", "%i|" + _SQUEUE_FMT])
+        if rc != 0:
+            return {j: self.query(j) for j in ids}
+        live: dict[str, SlurmJobInfo] = {}
+        for ln in out.splitlines():
+            f = ln.split("|")
+            if len(f) < 7 or f[0].strip() not in ids:
+                continue
+            jid = f[0].strip()
+            state = normalize_state(f[1])
+            phase = phase_of(state)
+            reason = f[2].strip()
+            live[jid] = SlurmJobInfo(
+                job_id=jid, state=state, phase=phase,
+                reason=None if reason in ("", "None") else reason,
+                node_list=expand_nodelist(f[3]), submit_time=parse_time(f[4]),
+                start_time=None if phase == JobPhase.PENDING else parse_time(f[5]),
+                time_limit_s=parse_duration(f[6]))
+        result: dict[str, Optional[SlurmJobInfo]] = {}
+        rest = []
+        for j in ids:
+            sq = live.get(j)
+            if sq is not None and sq.phase != JobPhase.TERMINAL and sq.state != "COMPLETING":
+                result[j] = sq
+            else:
+                rest.append(j)
+        if rest:
+            rc, out, err = self._run(["sacct", "-X", "-n", "-P", "-j", ",".join(rest), "-o", _SACCT_FMT])
+            if rc != 0:
+                raise SlurmUnavailable(f"sacct exit {rc}: {err.strip()[:200]}")
+            rows = {}
+            for ln in out.splitlines():
+                r = ln.split("|")
+                if len(r) >= 8 and r[0] in rest:
+                    rows[r[0]] = r
+            for j in rest:
+                row = rows.get(j)
+                if row is None:
+                    result[j] = live.get(j)
+                    continue
+                state = normalize_state(row[1])
+                code, sig = parse_exit_code(row[2])
+                result[j] = SlurmJobInfo(
+                    job_id=j, state=state, phase=phase_of(state), exit_code=code, signal=sig,
+                    node_list=expand_nodelist(row[3]), submit_time=parse_time(row[4]),
+                    start_time=parse_time(row[5]), end_time=parse_time(row[6]),
+                    time_limit_s=parse_duration(row[7]))
+        return result
+
+    # -- cluster state (read-only)
+    def ping(self) -> bool:
+        """`scontrol ping`: True when the controller answers UP."""
+        rc, out, err = self._run(["scontrol", "ping"])
+        text = (out + " " + err).upper()
+        if "UP" in text and "DOWN" not in text:
+            return True
+        if rc != 0 or "DOWN" in text:
+            return False
+        raise SlurmUnavailable(f"unparseable scontrol ping output: {out.strip()[:200]!r}")
+
+    def partitions(self) -> list[dict]:
+        """`sinfo` partition summary: [{"name", "avail", "nodes", "states": {state: n}}]."""
+        rc, out, err = self._run(["sinfo", "-h", "-o", "%P|%a|%D|%T"])
+        if rc != 0:
+            raise SlurmUnavailable(f"sinfo exit {rc}: {err.strip()[:200]}")
+        parts: dict[str, dict] = {}
+        for ln in out.splitlines():
+            f = ln.split("|")
+            if len(f) < 4:
+                continue
+            name = f[0].strip().rstrip("*")
+            p = parts.setdefault(name, {"name": name, "avail": f[1].strip(), "nodes": 0, "states": {}})
+            try:
+                n = int(f[2])
+            except ValueError:
+                n = 0
+            p["nodes"] += n
+            st = f[3].strip().lower()
+            p["states"][st] = p["states"].get(st, 0) + n
+        return list(parts.values())[:50]
+
+    def nodes(self, names: Sequence[str]) -> dict[str, NodeInfo]:
+        """`sinfo -N` state and reason for the given nodes only."""
+        names = sorted({n for n in names if n})
+        if not names:
+            return {}
+        rc, out, err = self._run(["sinfo", "-h", "-N", "-n", ",".join(names), "-o", "%N|%T|%E"])
+        if rc != 0:
+            raise SlurmUnavailable(f"sinfo exit {rc}: {err.strip()[:200]}")
+        res: dict[str, NodeInfo] = {}
+        for ln in out.splitlines():
+            f = ln.split("|", 2)
+            if len(f) < 2 or f[0].strip() not in names:
+                continue
+            reason = f[2].strip() if len(f) > 2 else ""
+            res.setdefault(f[0].strip(), NodeInfo(f[0].strip(), f[1].strip().lower(),
+                                                  None if reason in ("", "none", "None") else reason))
+        return res
+
+    def job_usage(self, job_id: str) -> dict:
+        """`sacct` MaxRSS (largest over the job's steps, in GB) and State."""
+        rc, out, err = self._run(["sacct", "-n", "-P", "-j", job_id, "-o", "JobID,MaxRSS,State"])
+        if rc != 0:
+            raise SlurmUnavailable(f"sacct exit {rc}: {err.strip()[:200]}")
+        rss: list[float] = []
+        state = None
+        for ln in out.splitlines():
+            f = ln.split("|")
+            if len(f) < 3:
+                continue
+            g = parse_mem_gb(f[1])
+            if g is not None:
+                rss.append(g)
+            if f[0].strip() == job_id:
+                state = normalize_state(f[2]) or None
+        return {"max_rss_gb": max(rss) if rss else None, "state": state}
+
     # -- submit / cancel
     def build_submit_argv(self, script: str, env: dict[str, str],
                           extra_args: list[str]) -> list[str]:
@@ -312,7 +464,10 @@ class FakeSlurm(SlurmClient):
       (tests call `set` to move the job to CANCELLED when they want that).
     - `submit` also remembers the `--comment=` value in `.comments`; `find_by_comment`
       returns the newest (highest numeric id) job with that exact comment.
-    - `.unavailable = True` makes query/submit/cancel/find_by_comment raise SlurmUnavailable.
+    - `.unavailable = True` makes query/submit/cancel/find_by_comment raise SlurmUnavailable;
+      `.maintenance = True` makes them raise SlurmMaintenance.
+    - `ping`, `partitions`, `nodes` and `job_usage` answer from `.controller_up`,
+      `.partition_rows`, `.node_infos` and `.usage`.
     """
 
     def __init__(self) -> None:
@@ -323,13 +478,37 @@ class FakeSlurm(SlurmClient):
         self.unavailable: bool = False
         self.comments: dict[str, str] = {}  # job_id -> its --comment= value
         self._auto = 9000000
+        # optional cluster-state answers for the observation sources
+        self.controller_up: bool = True
+        self.partition_rows: list[dict] = []
+        self.node_infos: dict[str, NodeInfo] = {}
+        self.usage: dict[str, dict] = {}
+        self.maintenance: bool = False
 
     def set(self, job_id: str, info: SlurmJobInfo) -> None:
         self.jobs[job_id] = info
 
     def _check(self) -> None:
+        if self.maintenance:
+            raise SlurmMaintenance("Slurm maintenance in progress")
         if self.unavailable:
             raise SlurmUnavailable("fake slurm unavailable")
+
+    def ping(self) -> bool:
+        self._check()
+        return self.controller_up
+
+    def partitions(self) -> list[dict]:
+        self._check()
+        return list(self.partition_rows)
+
+    def nodes(self, names: Sequence[str]) -> dict[str, NodeInfo]:
+        self._check()
+        return {n: self.node_infos[n] for n in names if n in self.node_infos}
+
+    def job_usage(self, job_id: str) -> dict:
+        self._check()
+        return dict(self.usage.get(job_id, {"max_rss_gb": None, "state": None}))
 
     def query(self, job_id: str) -> Optional[SlurmJobInfo]:
         self._check()

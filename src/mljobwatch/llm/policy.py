@@ -14,6 +14,8 @@ from mljobwatch.types import (
 
 from .client import LLMClient
 from .prompt import SUBMIT_SPEC, SYSTEM_PROMPT, render_input
+from .recorded import response_to_json
+from .snapshot_tools import SnapshotTools
 from .tools import LogTools
 
 
@@ -68,12 +70,16 @@ class LLMPolicy:
         max_tool_calls: int = 8,
         timeout_s: float = 120,
         clock: Callable[[], float] = time.monotonic,
+        tools_factory: Optional[Callable[[PolicyInput], Any]] = None,
     ):
         self.client = client
         self.fallback = fallback
         self.max_tool_calls = max_tool_calls
         self.timeout_s = timeout_s
         self.clock = clock
+        # Builds the tool box for one decision. Default: answer from the decision-time
+        # snapshot when the input has one, else read the run's live files.
+        self.tools_factory = tools_factory
 
     def decide(self, inp: PolicyInput) -> Decision:
         start = self.clock()
@@ -83,7 +89,9 @@ class LLMPolicy:
         }
         user = render_input(inp)
         stats["prompt_hash"] = hashlib.sha256((SYSTEM_PROMPT + "\n" + user).encode()).hexdigest()[:16]
-        tools = LogTools(inp.run, inp.evidence)
+        tools = self._tools(inp)
+        trace: dict[str, Any] = {"responses": [], "tool_calls": []}
+        stats["trace"] = trace
         try:
             decision = self._run(inp, user, tools, start, stats)
             decision.meta.update(stats)
@@ -97,9 +105,18 @@ class LLMPolicy:
         fb = self.fallback.decide(inp)
         stats["latency_s"] = self.clock() - start
         stats["fallback"] = reason
+        if reason == "timeout":
+            stats["timeout"] = True
         return dataclasses.replace(fb, policy_name=self.name, meta={**fb.meta, **stats})
 
-    def _run(self, inp: PolicyInput, user: str, tools: LogTools, start: float,
+    def _tools(self, inp: PolicyInput) -> Any:
+        if self.tools_factory is not None:
+            return self.tools_factory(inp)
+        if inp.snapshot and inp.snapshot.get("files") is not None:
+            return SnapshotTools(inp)
+        return LogTools(inp.run, inp.evidence)
+
+    def _run(self, inp: PolicyInput, user: str, tools: Any, start: float,
              stats: dict[str, Any]) -> Decision:
         deadline = start + self.timeout_s
         messages: list[dict[str, Any]] = [{"role": "user", "content": user}]
@@ -115,6 +132,7 @@ class LLMPolicy:
                 SYSTEM_PROMPT, messages, submit_only if n_calls >= self.max_tool_calls else specs,
                 timeout_s=remaining,
             )
+            stats["trace"]["responses"].append(response_to_json(resp))
             stats["input_tokens"] += resp.input_tokens
             stats["output_tokens"] += resp.output_tokens
             if resp.model:
@@ -135,8 +153,11 @@ class LLMPolicy:
                     continue
                 n_calls += 1
                 stats["tool_calls"] = n_calls
-                text, is_err = tools.execute(c.name, c.input if isinstance(c.input, dict) else {})
+                args = c.input if isinstance(c.input, dict) else {}
+                text, is_err = tools.execute(c.name, args)
                 results.append({"id": c.id, "content": text, "is_error": is_err})
+                stats["trace"]["tool_calls"].append(
+                    {"id": c.id, "name": c.name, "input": args, "result": text, "is_error": is_err})
             messages.append({"role": "assistant", "text": resp.text,
                              "tool_calls": list(resp.tool_calls), "raw": resp.raw})
             messages.append({"role": "tool", "results": results})
