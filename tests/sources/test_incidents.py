@@ -150,7 +150,7 @@ def test_bad_external_alert_is_rejected(tmp_path):
         post_alert(str(tmp_path), "r", "storage", "Has Spaces")
 
 
-def test_storage_write_error_in_logs_raises_alert(tmp_path):
+def test_storage_io_error_in_logs_raises_alert(tmp_path):
     env = Env(tmp_path)
     env.tick(T0)
     env.manifest([10])
@@ -159,4 +159,4 @@ def test_storage_write_error_in_logs_raises_alert(tmp_path):
                          "OSError: [Errno 28] No space left on device"])
     env.job("9000001", "FAILED", start=T0 + 10, end=T0 + 20, exit_code=1)
     env.tick(T0 + 30)
-    assert "storage_write_error" in [a["alert"]["name"] for a in lines(env, "alert")]
+    assert "storage_io_error" in [a["alert"]["name"] for a in lines(env, "alert")]

@@ -308,6 +308,7 @@ def run(a, log, run_dir, world, rank, local_rank, batch_size, stop) -> int:
 
         if rank == 0 and (done % a.ckpt_every == 0 or want_stop or done == a.steps):
             if last_saved != done:
+                hooks.before_checkpoint(done)
                 save_checkpoint(run_dir, done, net, opt, a.keep)
                 last_saved = done
         if want_stop:

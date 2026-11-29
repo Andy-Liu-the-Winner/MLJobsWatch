@@ -1,5 +1,5 @@
 """Storage and checkpoints source: checkpoint manifest, newest loadable checkpoint, file
-sizes, free space and quota (cached), and storage write errors printed in the logs."""
+sizes, free space and quota (cached), and storage I/O errors printed in the logs."""
 
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ class StorageSource(BaseSource):
                 self._alerts.append(alert(self.name, t, now, "checkpoint_unloadable", Severity.CRITICAL,
                                           f"newest checkpoint step {ckpts[0]['step']} is missing, empty or cut short"))
             if write_errors:
-                self._alerts.append(alert(self.name, t, now, "storage_write_error", Severity.CRITICAL,
+                self._alerts.append(alert(self.name, t, now, "storage_io_error", Severity.CRITICAL,
                                           f"storage error in the logs: {write_errors[0]['text']}"))
             free = disk.get("free_gb")
             if free is not None and free < t.run.disk_min_free_gb:
