@@ -103,6 +103,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--policy", choices=["rules", "naive", "llm", "recorded"], default="rules",
                     help="recorded = play back the LLM replies stored in the audit (no API call)")
     ap.add_argument("--model", default=None, help="LLM model id (default: $MLJW_LLM_MODEL or built-in)")
+    ap.add_argument("--provider", choices=["anthropic", "openai"], default=None,
+                    help="LLM provider (default: $MLJW_LLM_PROVIDER or anthropic)")
     ap.add_argument("--repeat", type=int, default=1, help="replays per input (for stability scoring)")
     ap.add_argument("--out", default="-", help="output JSONL path, or - for stdout")
     args = ap.parse_args(argv)
@@ -116,15 +118,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     elif args.policy == "recorded":
         policy = "recorded"
     else:
-        from mljobwatch.llm.client import AnthropicClient, LLMUnavailable, check_available
+        from mljobwatch.llm.client import LLMUnavailable, make_client
         from mljobwatch.llm.policy import LLMPolicy
         from mljobwatch.policy_rules import RulePolicy
         try:
-            check_available()
+            client = make_client(args.provider, args.model)
         except LLMUnavailable as e:
             print(f"error: {e}", file=sys.stderr)
             return 3
-        policy = LLMPolicy(AnthropicClient(model=args.model), fallback=RulePolicy())
+        policy = LLMPolicy(client, fallback=RulePolicy())
 
     sink = sys.stdout if args.out == "-" else open(args.out, "w")
     try:

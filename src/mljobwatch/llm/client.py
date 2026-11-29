@@ -15,6 +15,8 @@ from typing import Any, Optional, Protocol, runtime_checkable
 
 DEFAULT_MODEL = "claude-sonnet-5-5"
 MODEL_ENV = "MLJW_LLM_MODEL"
+PROVIDER_ENV = "MLJW_LLM_PROVIDER"
+PROVIDERS = ("anthropic", "openai")
 
 
 class LLMUnavailable(RuntimeError):
@@ -171,3 +173,24 @@ class AnthropicClient:
             stop_reason=getattr(resp, "stop_reason", "") or "",
             raw=[b.model_dump(exclude_none=True) for b in resp.content],
         )
+
+
+def resolve_provider(provider: Optional[str] = None) -> str:
+    """--provider, else $MLJW_LLM_PROVIDER, else "anthropic"."""
+    p = provider or os.environ.get(PROVIDER_ENV) or "anthropic"
+    if p not in PROVIDERS:
+        raise LLMUnavailable(f"unknown LLM provider {p!r} (choose from {', '.join(PROVIDERS)})")
+    return p
+
+
+def make_client(provider: Optional[str] = None, model: Optional[str] = None) -> "LLMClient":
+    """Check the provider is usable (no API call) and build its client."""
+    p = resolve_provider(provider)
+    if p == "openai":
+        from .openai_client import OpenAICompatClient
+        from .openai_client import check_available as check_openai
+
+        check_openai(model)
+        return OpenAICompatClient(model=model)
+    check_available()
+    return AnthropicClient(model=model)
