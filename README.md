@@ -35,7 +35,7 @@ Policies (`--policy`):
 |---|---|
 | `rules` (default) | Deterministic rules: states Slurm explains (`TIMEOUT`, `PREEMPTED`, `NODE_FAIL`, `OUT_OF_MEMORY`), known failure signatures, failures that follow a node. |
 | `naive` | Baseline that always retries until the budget runs out. |
-| `llm` | Anthropic API with read-only, bounded log tools. The rules decision is always computed first and is the fallback if the model answer is missing, malformed or not grounded in real log lines. |
+| `llm` | Anthropic API, or any OpenAI-compatible server (`--provider openai`), with read-only, bounded tools. The rules decision is always computed first and is the fallback if the model answer is missing, malformed or not grounded in real log lines. |
 
 Actions (`types.Action`):
 
@@ -153,9 +153,11 @@ mljobwatch loop   --runs /path/to/runs.d --state-dir /path/to/state --act \
                   --interval 120 --max-passes 100                            # repeat passes
 ```
 
-Other flags: `--policy {rules,naive,llm}`, `--model` (LLM model id), `--max-submitted` (cap on concurrent monitor-submitted jobs, default 8), `loop --interval` (seconds, default 120) and `--max-passes` (default: run until interrupted). `register --runs DIR` copies the YAML into a runs directory. After a crash between intent and submit, `mljobwatch resolve RUN_ID --state-dir DIR --job-id N` adopts the job, or `--abandon` says it was never submitted.
+Other flags: `--policy {rules,naive,llm}`, `--provider {anthropic,openai}`, `--model` (LLM model id), `--only RUN_ID` (event-driven pass for one run), `--max-submitted` (cap on concurrent monitor-submitted jobs, default 8), `loop --interval` (seconds, default 120) and `--max-passes` (default: run until interrupted). `register --runs DIR` copies the YAML into a runs directory. After a crash between intent and submit, `mljobwatch resolve RUN_ID --state-dir DIR --job-id N` adopts the job, or `--abandon` says it was never submitted.
 
 LLM policy: install the `llm` extra and set `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`). The model is `--model`, else `MLJW_LLM_MODEL`, else the built-in default (`claude-sonnet-5-5`).
+
+OpenAI-compatible servers (OpenAI, Fireworks, vLLM, …): `pip install -e ".[openai]"`, set `OPENAI_API_KEY` and, for a server other than OpenAI, `OPENAI_BASE_URL`, then pass `--provider openai --model <model id>`. The provider can also come from `MLJW_LLM_PROVIDER`. There is no default model for this provider. The tool loop, citation checks, timeout, fallback to the rules and token logging are the same for both providers. `replay` takes the same `--provider` flag.
 
 Exit codes for `pass` and `loop` (the last pass, for `loop`):
 

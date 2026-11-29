@@ -12,6 +12,7 @@ dependencies = ["pyyaml>=6"]
 
 [project.optional-dependencies]
 llm = ["anthropic"]
+openai = ["openai"]
 dev = ["pytest>=8"]
 
 [project.scripts]

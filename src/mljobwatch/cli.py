@@ -24,8 +24,9 @@ class PolicyUnavailable(Exception):
     """The requested policy cannot be built (missing package, missing API key, bad name)."""
 
 
-def make_policy(name: str, model: Optional[str] = None) -> tuple[Policy, Policy]:
-    """(policy, rule_policy) for --policy rules|naive|llm. Imported lazily."""
+def make_policy(name: str, model: Optional[str] = None, provider: Optional[str] = None) -> tuple[Policy, Policy]:
+    """(policy, rule_policy) for --policy rules|naive|llm. Imported lazily. `provider` is
+    "anthropic" or "openai" (OpenAI-compatible: OPENAI_API_KEY, OPENAI_BASE_URL)."""
     from .policy_rules import RulePolicy
 
     rules = RulePolicy()
@@ -36,14 +37,14 @@ def make_policy(name: str, model: Optional[str] = None) -> tuple[Policy, Policy]
 
         return NaivePolicy(), rules
     if name == "llm":
-        from .llm.client import AnthropicClient, LLMUnavailable, check_available
+        from .llm.client import LLMUnavailable, make_client
         from .llm.policy import LLMPolicy
 
         try:
-            check_available()
+            client = make_client(provider, model)
         except LLMUnavailable as e:
             raise PolicyUnavailable(str(e)) from None
-        return LLMPolicy(AnthropicClient(model=model), fallback=rules), rules
+        return LLMPolicy(client, fallback=rules), rules
     raise PolicyUnavailable(f"unknown policy {name!r}")
 
 
@@ -78,6 +79,9 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--act", action="store_true", help="act (default: observe only)")
     p.add_argument("--policy", choices=["rules", "naive", "llm"], default="rules")
     p.add_argument("--model", default=None)
+    p.add_argument("--provider", choices=["anthropic", "openai"], default=None,
+                   help="LLM provider (default: $MLJW_LLM_PROVIDER or anthropic); openai = any "
+                        "OpenAI-compatible server via OPENAI_BASE_URL and OPENAI_API_KEY")
     p.add_argument("--max-submitted", type=int, default=8)
     p.add_argument("--only", action="append", default=None, metavar="RUN_ID",
                    help="pass over these runs only (an event-driven pass after an alert); repeatable")
@@ -185,7 +189,10 @@ def main(
             return 0
 
         runs = load_runs(args.runs)
-        policy, rule_policy = policy_factory(args.policy, args.model)
+        if args.provider is None:
+            policy, rule_policy = policy_factory(args.policy, args.model)
+        else:
+            policy, rule_policy = policy_factory(args.policy, args.model, args.provider)
         if slurm is None:
             from .slurm import RealSlurm
 
