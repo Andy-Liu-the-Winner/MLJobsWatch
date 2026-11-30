@@ -75,7 +75,8 @@ class _Scan:
         if isinstance(obj, dict):
             for k, v in obj.items():
                 self.hit(f"{where}: key", str(k), True)
-                if k in ("name", "job_name", "comment", "source") and isinstance(v, str):
+                if k in ("name", "job_name", "comment", "source") and isinstance(v, str) \
+                        and not where.endswith(".partitions"):  # real partition names (Babel has "preempt")
                     self.hit(f"{where}.{k}", v, True)
                 self.walk(f"{where}.{k}", v)
         elif isinstance(obj, (list, tuple)):

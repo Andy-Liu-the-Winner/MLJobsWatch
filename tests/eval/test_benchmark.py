@@ -307,3 +307,13 @@ def test_visualize(tmp_path):
             assert f"fig{i}_{n}.{ext}" in names
     page = open(os.path.join(out, "dashboard.html")).read()
     assert "data:image/png;base64" in page and "trace inspector" in page.lower()
+
+
+def test_blinding_ignores_cluster_partition_names():
+    from mljobwatch.eval.blinding import _Scan, _rx, label_tokens
+
+    scan = _Scan(ident=_rx(label_tokens()), text=_rx({"corrupt_checkpoint"}))
+    scan.walk("audit:1.snapshot.sources.scheduler.data", {"partitions": [{"name": "preempt"}]})
+    assert not scan.violations
+    scan.walk("audit:1", {"job_name": "preempt"})
+    assert scan.violations
