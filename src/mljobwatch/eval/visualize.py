@@ -9,7 +9,7 @@ sortable summary tables and a per-trial trace inspector (timeline, Slurm jobs, L
 shell calls, verdict).
 
 Colours: one colour-blind-safe colour per condition (Okabe-Ito), the same in every figure.
-Error bars on rates are 95% Wilson intervals; on times, one standard error.
+Error bars on rates are 95% Wilson intervals; on times (Fig. 2), a 95% t interval.
 """
 
 from __future__ import annotations
@@ -123,33 +123,84 @@ def _phases(runs: list[dict]) -> dict[str, list[float]]:
     return {"det": det, "diag": diag, "rec": rec, "q": q}
 
 
+# Two-sided 95% Student t critical values for df = 1..30; above that the normal 1.96.
+_T95 = (12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145,
+        2.131, 2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048,
+        2.045, 2.042)
+
+
+def mean_ci95(xs: list[float]) -> tuple[float, float]:
+    """Mean and the half-width of its 95% t interval (0 when there are fewer than 2 values)."""
+    if not xs:
+        return 0.0, 0.0
+    m = sum(xs) / len(xs)
+    if len(xs) < 2:
+        return m, 0.0
+    sd = math.sqrt(sum((x - m) ** 2 for x in xs) / (len(xs) - 1))
+    t = _T95[len(xs) - 2] if len(xs) - 1 <= len(_T95) else 1.96
+    return m, t * sd / math.sqrt(len(xs))
+
+
+def _ink(hex_color: str, alpha: float) -> str:
+    """Black or white text, whichever reads better on `hex_color` drawn at `alpha` over white."""
+    r, g, b = (int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    r, g, b = (alpha * v + (1 - alpha) for v in (r, g, b))
+    return "white" if 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.5 else "black"
+
+
+FIG2_LABELS = {"harness": "LLM + Harness", "shell": "LLM w/o Harness", "script": "Fixed Rules"}
+
+
 def fig2_speed(summary: dict, plt, fig_dir: str) -> list[str]:
+    """Horizontal stacked bars, one row per condition: detection, diagnosis, restart and verify.
+
+    The whisker is the 95% t interval of the total (active recovery time). The total label sits
+    past the whisker's end, the legend sits above the axes, and segment labels are dropped when
+    the segment is narrower than 12% of the axis, so no text touches a bar edge or another label.
+    Slurm queue wait is not part of active recovery time; it is a thin hatched bar under each row.
+    """
+    from matplotlib.patches import Patch
+
     conds = _conds(summary)
-    fig, ax = plt.subplots(figsize=(7.2, 2.6))
-    seg = [("det", "Detection latency", 1.0), ("diag", "Diagnosis (alert → action)", 0.75),
-           ("rec", "Active recovery (action → verified)", 0.5), ("q", "Slurm queue wait (separate)", 0.25)]
-    for i, c in enumerate(conds):
+    seg = [("det", "Detection", 1.0), ("diag", "Diagnosis", 0.6), ("rec", "Restart & Verify", 0.3)]
+    rows = []
+    for c in conds:
         ph = _phases(summary["runs"][c])
+        totals = [a + b + r for a, b, r in zip(ph["det"], ph["diag"], ph["rec"])]
+        m, ci = mean_ci95(totals)
+        rows.append({"c": c, "seg": [(sum(ph[k]) / len(ph[k]) if ph[k] else 0.0) for k, _, _ in seg],
+                     "m": m, "ci": ci, "q": (sum(ph["q"]) / len(ph["q"]) if ph["q"] else 0.0), "n": len(totals)})
+    upper = max([r["m"] + r["ci"] for r in rows] + [r["q"] for r in rows] + [1.0])
+    xmax = upper * 1.35
+
+    fig, ax = plt.subplots(figsize=(10.5, 4.6))
+    fig.subplots_adjust(top=0.80, left=0.17, right=0.98, bottom=0.14)
+    h = 0.5
+    for i, r in enumerate(rows):
+        col = COLORS.get(r["c"], "#777777")
         left = 0.0
-        for k, name, alpha in seg:
-            xs = ph[k]
-            m = sum(xs) / len(xs) if xs else 0.0
-            se = (math.sqrt(sum((x - m) ** 2 for x in xs) / (len(xs) - 1)) / math.sqrt(len(xs))) if len(xs) > 1 else 0
-            kw = {"hatch": "///", "edgecolor": COLORS.get(c), "facecolor": "white"} if k == "q" else \
-                {"color": COLORS.get(c), "alpha": alpha}
-            ax.barh(i, m, left=left, height=0.6, xerr=se, error_kw={"elinewidth": 0.7, "capsize": 2},
-                    label=name if i == 0 else None, **kw)
-            if m > 8:
-                ax.text(left + m / 2, i, f"{m:.0f}", ha="center", va="center", fontsize=6.5,
-                        color="white" if k in ("det", "diag") else "black")
-            left += m
-        ax.text(left + 4, i, f"n={len(ph['det'])}", va="center", fontsize=6.5, color="#555")
-    ax.set_yticks(range(len(conds)))
-    ax.set_yticklabels([LABELS.get(c, c) for c in conds])
-    ax.invert_yaxis()
-    ax.set_xlabel("seconds after fault injection (mean over verified recoveries; bars: ±1 SE)")
-    ax.legend(frameon=False, fontsize=6.5, ncol=2, loc="lower right")
-    ax.set_title("Fig. 2  Speed breakdown", loc="left", fontsize=10)
+        for (k, _, alpha), w in zip(seg, r["seg"]):
+            ax.barh(i, w, left=left, height=h, color=col, alpha=alpha, edgecolor=col, linewidth=0.6)
+            if w >= 0.12 * xmax:
+                # upper half of the bar, so the whisker on the centre line never crosses the number
+                ax.text(left + w / 2, i - h * 0.26, f"{w:.0f}s", ha="center", va="center", fontsize=8,
+                        color=_ink(col, alpha))
+            left += w
+        ax.errorbar(r["m"], i, xerr=r["ci"], fmt="none", ecolor="#222222", elinewidth=1.0, capsize=4)
+        ax.barh(i + h / 2 + 0.09, r["q"], left=0.0, height=0.12, facecolor="white", edgecolor=col,
+                hatch="////", linewidth=0.6)
+        ax.text(r["m"] + r["ci"] + xmax * 0.025, i, f"{r['m']:.0f}s (±{r['ci']:.0f}s)   [+{r['q']:.0f}s queue]",
+                ha="left", va="center", fontsize=9)
+    ax.set_yticks(range(len(rows)))
+    ax.set_yticklabels([f"{FIG2_LABELS.get(r['c'], LABELS.get(r['c'], r['c']))}\n(n={r['n']})" for r in rows],
+                       fontsize=9.5)
+    ax.set_ylim(len(rows) - 0.4, -0.6)
+    ax.set_xlim(0, xmax)
+    ax.set_xlabel("seconds after fault injection (mean over verified recoveries; whisker: 95% CI of the total)")
+    handles = [Patch(facecolor="#555555", alpha=a, edgecolor="#555555", label=name) for _, name, a in seg]
+    handles.append(Patch(facecolor="white", edgecolor="#555555", hatch="////", label="Queue Wait (not in total)"))
+    ax.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1.02), ncol=4, frameon=False, fontsize=9)
+    fig.suptitle("Fig. 2  Mean detection and active recovery time (95% CI)", y=0.99, fontsize=11)
     out = _save(fig, fig_dir, "fig2_speed")
     plt.close(fig)
     return out
