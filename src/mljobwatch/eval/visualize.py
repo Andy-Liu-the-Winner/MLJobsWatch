@@ -94,11 +94,11 @@ def fig1_scorecard(summary: dict, plt, fig_dir: str) -> list[str]:
             hi.append(0 if math.isnan(p) else b - p)
         ax.bar(xs, ys, w * 0.92, yerr=[lo, hi], capsize=2, color=COLORS.get(c, "#777"), label=LABELS.get(c, c),
                error_kw={"elinewidth": 0.8})
-        for x, y in zip(xs, ys):
-            ax.text(x, y + 0.02, f"{y:.2f}", ha="center", va="bottom", fontsize=6.5)
+        for x, y, h in zip(xs, ys, hi):
+            ax.text(x, y + h + 0.015, f"{y:.2f}", ha="center", va="bottom", fontsize=6.5)  # above the error bar
     ax.set_xticks(range(len(metrics)))
     ax.set_xticklabels([m[0] for m in metrics])
-    ax.set_ylim(0, 1.12)
+    ax.set_ylim(0, 1.2)
     ax.set_ylabel("rate")
     ax.tick_params(axis="x", labelsize=7.5)
     ax.legend(frameon=False, ncol=len(conds), loc="upper right", fontsize=7)
