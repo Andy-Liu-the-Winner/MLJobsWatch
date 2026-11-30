@@ -77,7 +77,7 @@ class Spec:
 
 
 def load_spec(path: Optional[str] = None) -> Optional[Spec]:
-    path = path or os.environ.get("MLJW_FAULT_FILE")
+    path = path or os.environ.get("MLJW_FAULT_FILE") or os.environ.get("MLJW_AUX")
     if not path or not os.path.exists(path):
         return None
     with open(path) as f:
@@ -130,14 +130,17 @@ class Hooks:
         with os.fdopen(fd, "w") as f:
             f.write(f"{time.time():.6f}\n")
 
-    def _claim(self) -> bool:
-        """True if the fault should fire now. once-faults fire for one process, one time."""
+    def _claim(self, part: str = "") -> bool:
+        """True if the fault should fire now. once-faults fire for one process, one time.
+
+        `part` names one stage of a two-stage fault, so each stage fires once."""
         s = self.spec
         if not s.once:
             self._injected()
             return True
         os.makedirs(s.marker_dir, exist_ok=True)
-        tag = hashlib.sha1(json.dumps([s.kind, s.step, s.rank]).encode()).hexdigest()[:12]
+        key = [s.kind, s.step, s.rank] + ([part] if part else [])
+        tag = hashlib.sha1(json.dumps(key).encode()).hexdigest()[:12]
         try:
             fd = os.open(os.path.join(s.marker_dir, tag), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         except FileExistsError:
@@ -184,6 +187,11 @@ class Hooks:
         if k in ("crash", "ddp_worker_loss"):
             if self._claim():
                 _die()
+        elif k == "transient_load_error":
+            # Stage 1: the process dies at `step`, so the restart has to load a checkpoint.
+            # Stage 2 (read_error): that first load fails once with an I/O error.
+            if self._claim("crash"):
+                _die()
         elif k == "corrupt_checkpoint":
             if self._claim():
                 p = newest_checkpoint()
@@ -221,7 +229,7 @@ class Hooks:
     def read_error(self) -> bool:
         """True if the next checkpoint read should fail with an I/O error."""
         s = self.spec
-        return s is not None and s.kind == "transient_load_error" and self._mine() and self._claim()
+        return s is not None and s.kind == "transient_load_error" and self._mine() and self._claim("read")
 
     def skip_collective(self, step: int) -> bool:
         s = self.spec

@@ -17,6 +17,7 @@ from .types import (
     Action,
     AttemptSummary,
     Decision,
+    Diagnosis,
     Fix,
     GuardVerdict,
     JobPhase,
@@ -381,6 +382,12 @@ def _verify_progress(run, st, info, ev, deps, state_dir, now) -> None:
 # --------------------------------------------------------------------------- act
 
 
+def _failed_decision(policy_name: str, reason: str) -> Decision:
+    """An explicit LLM failure under no-fallback evaluation: observe, marked as a failure."""
+    return Decision(action=Action.OBSERVE, diagnosis=Diagnosis(), policy_name=policy_name, fix=None,
+                    rule="llm_failure", meta={"llm_failure": reason})
+
+
 def _process(w: _Work, slurm, policy, rule_policy, state_dir, act, now, deps, capped, report, hub=None) -> bool:
     """Handle one work item. Returns True if a job was submitted."""
     run, st, rr = w.run, w.state, w.report
@@ -431,6 +438,7 @@ def _process(w: _Work, slurm, policy, rule_policy, state_dir, act, now, deps, ca
     t_rule = time.perf_counter()
     rule_dec = rule_policy.decide(inp)
     rule_dec = _with_latency(rule_dec, time.perf_counter() - t_rule)
+    no_fb = bool(getattr(policy, "no_fallback", False))
     if policy is rule_policy:
         dec = rule_dec
     else:
@@ -438,7 +446,9 @@ def _process(w: _Work, slurm, policy, rule_policy, state_dir, act, now, deps, ca
         allowed = True
         if is_llm:
             allowed, st.llm_calls = incidents.llm_budget(st.llm_calls, now, run.llm_calls_per_hour)
-        if not allowed:
+        if not allowed and no_fb:
+            dec = _failed_decision(policy.name, "rate_limited")
+        elif not allowed:
             dec = dataclasses.replace(rule_dec, policy_name=policy.name,
                                       meta={**rule_dec.meta, "fallback": "rate_limited"})
         else:
@@ -449,13 +459,17 @@ def _process(w: _Work, slurm, policy, rule_policy, state_dir, act, now, deps, ca
                 dec = policy.decide(inp)
                 dec = _with_latency(dec, time.perf_counter() - t_pol)
             except Exception as e:  # a broken policy must not stop recovery: use the rules
-                dec = dataclasses.replace(rule_dec, meta={**rule_dec.meta, "fallback": f"policy error: {type(e).__name__}"})
+                if no_fb:
+                    dec = _failed_decision(policy.name, f"policy error: {type(e).__name__}")
+                else:
+                    dec = dataclasses.replace(rule_dec, meta={**rule_dec.meta, "fallback": f"policy error: {type(e).__name__}"})
     llm_trace = dec.meta.get("trace")
     if llm_trace is not None:
         dec = dataclasses.replace(dec, meta={k: v for k, v in dec.meta.items() if k != "trace"})
     if dec.meta.get("fallback"):
         report.llm_fallbacks.append(f"{run.run_id}: {dec.meta['fallback']}")
-    verdict = deps.guard_apply(dec, inp, rule_dec)
+    verdict = deps.guard_apply(dec, inp, rule_dec, fallback_to_rules=False) if no_fb else \
+        deps.guard_apply(dec, inp, rule_dec)
     rr.action = verdict.action.value
     plan = {"status": "planned", "act": act, "action": verdict.action.value, "fix": to_jsonable(verdict.fix)}
     audit.append(

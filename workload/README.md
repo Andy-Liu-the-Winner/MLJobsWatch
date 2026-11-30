@@ -14,6 +14,8 @@ injection (`faults.py`), a launcher (`train.sbatch`), and `run.yaml.example`.
   nan_once, ddp_worker_loss, ddp_collective_mismatch, bad_node, and the negative controls
   eval_pause and slow_checkpoint (pause for `pause_s`). `step` = completed steps when
   it fires. Injection never logs its own name; the exception kind yields a shape-mismatch error.
+  transient_load_error kills the process at `step`, then the first checkpoint read on restart
+  fails once with an I/O error.
 - PyTorch on Delta: `module load pytorch-conda/2.12`
   (`/sw/rh9.4/user/python/conda-env/pytorch-2.12.1-cu130/bin/python`, torch 2.12.1).
 - Tests: `.venv/bin/python -m pytest tests/workload` (spawns train.py with the torch interpreter:

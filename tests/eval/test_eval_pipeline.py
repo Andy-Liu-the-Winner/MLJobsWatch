@@ -256,3 +256,17 @@ def test_labels_do_not_collide_with_monitor_vocabulary():
     words = {w for v in vocab for w in re.split(r"[^a-z0-9_]+", v)}
     pieces = {p for w in words for p in [w] + w.split("_")}
     assert not (label_tokens() & (words | pieces))
+
+
+def test_live_prepare_cli_positions(tmp_path):
+    from mljobwatch.eval.__main__ import main
+    from mljobwatch.eval import manifest
+
+    out = str(tmp_path / "out")
+    tpl = os.path.join(os.path.dirname(__file__), "..", "..", "workload", "train.sbatch")
+    assert main(["live-prepare", "--out", out, "--run-root", str(tmp_path / "shared"), "--sbatch-template", tpl,
+                 "--workload-dir", "/opt/workload", "--faults", "hang,corrupt_checkpoint",
+                 "--positions", "after_first_checkpoint", "--trials", "1"]) == 0
+    truth = manifest.load(os.path.join(out, "scorer", "ground_truth.json"))
+    assert len(truth) == 6  # 2 faults x 1 position x 3 conditions x 1 trial
+    assert {t.position for t in truth.values()} == {"after_first_checkpoint"}

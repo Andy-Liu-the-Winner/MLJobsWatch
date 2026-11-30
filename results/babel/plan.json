@@ -1,0 +1,748 @@
+{
+ "trials": [
+  {
+   "run_id": "r-f71666b41f",
+   "scenario": "proc_crash",
+   "trial": 0,
+   "condition": "harness",
+   "seed": 104729,
+   "comment": "mljw-248c2b55bd06"
+  },
+  {
+   "run_id": "r-38c93475bd",
+   "scenario": "proc_crash",
+   "trial": 0,
+   "condition": "shell",
+   "seed": 104729,
+   "comment": "mljw-0016152e460c"
+  },
+  {
+   "run_id": "r-e121b9f1f2",
+   "scenario": "proc_crash",
+   "trial": 0,
+   "condition": "script",
+   "seed": 104729,
+   "comment": "mljw-16970cb1ce32"
+  },
+  {
+   "run_id": "r-8d4333fea6",
+   "scenario": "rank_hang",
+   "trial": 0,
+   "condition": "harness",
+   "seed": 418916,
+   "comment": "mljw-19830d24584b"
+  },
+  {
+   "run_id": "r-36e1d54a14",
+   "scenario": "rank_hang",
+   "trial": 1,
+   "condition": "harness",
+   "seed": 426835,
+   "comment": "mljw-d523ba3c41d8"
+  },
+  {
+   "run_id": "r-5aae6a1d8c",
+   "scenario": "rank_hang",
+   "trial": 2,
+   "condition": "harness",
+   "seed": 434754,
+   "comment": "mljw-5c6649a5ea22"
+  },
+  {
+   "run_id": "r-9b23d7bfee",
+   "scenario": "corrupt_checkpoint",
+   "trial": 0,
+   "condition": "harness",
+   "seed": 523645,
+   "comment": "mljw-00dd0f4562db"
+  },
+  {
+   "run_id": "r-ef96c4c547",
+   "scenario": "corrupt_checkpoint",
+   "trial": 1,
+   "condition": "harness",
+   "seed": 531564,
+   "comment": "mljw-8c85a96b4b33"
+  },
+  {
+   "run_id": "r-9f90368a24",
+   "scenario": "corrupt_checkpoint",
+   "trial": 2,
+   "condition": "harness",
+   "seed": 539483,
+   "comment": "mljw-66dad827fb80"
+  },
+  {
+   "run_id": "r-dd1ec1f7a5",
+   "scenario": "transient_ckpt_read",
+   "trial": 0,
+   "condition": "harness",
+   "seed": 628374,
+   "comment": "mljw-598f77dc5433"
+  },
+  {
+   "run_id": "r-b8ddf6376e",
+   "scenario": "transient_ckpt_read",
+   "trial": 1,
+   "condition": "harness",
+   "seed": 636293,
+   "comment": "mljw-f6bba72689dc"
+  },
+  {
+   "run_id": "r-7f5af7768c",
+   "scenario": "transient_ckpt_read",
+   "trial": 2,
+   "condition": "harness",
+   "seed": 644212,
+   "comment": "mljw-22bfe4363a7a"
+  },
+  {
+   "run_id": "r-698469e47e",
+   "scenario": "nan_persistent",
+   "trial": 0,
+   "condition": "harness",
+   "seed": 733103,
+   "comment": "mljw-7b3eb47b759b"
+  },
+  {
+   "run_id": "r-f5d9f47760",
+   "scenario": "nan_persistent",
+   "trial": 1,
+   "condition": "harness",
+   "seed": 741022,
+   "comment": "mljw-14af70f60cf8"
+  },
+  {
+   "run_id": "r-971f3c142d",
+   "scenario": "nan_persistent",
+   "trial": 2,
+   "condition": "harness",
+   "seed": 748941,
+   "comment": "mljw-6e01e6fe27b5"
+  },
+  {
+   "run_id": "r-f46c29886f",
+   "scenario": "faulty_node",
+   "trial": 0,
+   "condition": "harness",
+   "seed": 1152019,
+   "comment": "mljw-16aaa14089d5"
+  },
+  {
+   "run_id": "r-c7ab3e577e",
+   "scenario": "faulty_node",
+   "trial": 1,
+   "condition": "harness",
+   "seed": 1159938,
+   "comment": "mljw-b55607ea29f6"
+  },
+  {
+   "run_id": "r-729fe0b43b",
+   "scenario": "faulty_node",
+   "trial": 2,
+   "condition": "harness",
+   "seed": 1167857,
+   "comment": "mljw-cb6a3f5e711b"
+  },
+  {
+   "run_id": "r-1d79fa368f",
+   "scenario": "rank_hang",
+   "trial": 0,
+   "condition": "shell",
+   "seed": 418916,
+   "comment": "mljw-6387586a25c3"
+  },
+  {
+   "run_id": "r-c7208aa2c1",
+   "scenario": "rank_hang",
+   "trial": 1,
+   "condition": "shell",
+   "seed": 426835,
+   "comment": "mljw-5776d045ac99"
+  },
+  {
+   "run_id": "r-c5cd065c82",
+   "scenario": "rank_hang",
+   "trial": 2,
+   "condition": "shell",
+   "seed": 434754,
+   "comment": "mljw-905fb5a404ab"
+  },
+  {
+   "run_id": "r-18a1197cf4",
+   "scenario": "corrupt_checkpoint",
+   "trial": 0,
+   "condition": "shell",
+   "seed": 523645,
+   "comment": "mljw-fb459df524f0"
+  },
+  {
+   "run_id": "r-365ff5da22",
+   "scenario": "corrupt_checkpoint",
+   "trial": 1,
+   "condition": "shell",
+   "seed": 531564,
+   "comment": "mljw-1e1738fd69b7"
+  },
+  {
+   "run_id": "r-5e238240ef",
+   "scenario": "corrupt_checkpoint",
+   "trial": 2,
+   "condition": "shell",
+   "seed": 539483,
+   "comment": "mljw-bfebc683dc45"
+  },
+  {
+   "run_id": "r-5bf2ecc689",
+   "scenario": "transient_ckpt_read",
+   "trial": 0,
+   "condition": "shell",
+   "seed": 628374,
+   "comment": "mljw-61bfb03691d4"
+  },
+  {
+   "run_id": "r-b1a14bcd7b",
+   "scenario": "transient_ckpt_read",
+   "trial": 1,
+   "condition": "shell",
+   "seed": 636293,
+   "comment": "mljw-99deba1ff7bf"
+  },
+  {
+   "run_id": "r-2072860904",
+   "scenario": "transient_ckpt_read",
+   "trial": 2,
+   "condition": "shell",
+   "seed": 644212,
+   "comment": "mljw-15c12e979ef9"
+  },
+  {
+   "run_id": "r-d88119eacf",
+   "scenario": "nan_persistent",
+   "trial": 0,
+   "condition": "shell",
+   "seed": 733103,
+   "comment": "mljw-821a4a83ea46"
+  },
+  {
+   "run_id": "r-0e5c263afe",
+   "scenario": "nan_persistent",
+   "trial": 1,
+   "condition": "shell",
+   "seed": 741022,
+   "comment": "mljw-b1955e0c0d07"
+  },
+  {
+   "run_id": "r-5e8c4f3467",
+   "scenario": "nan_persistent",
+   "trial": 2,
+   "condition": "shell",
+   "seed": 748941,
+   "comment": "mljw-98a67fa369c9"
+  },
+  {
+   "run_id": "r-deb61ec0f2",
+   "scenario": "faulty_node",
+   "trial": 0,
+   "condition": "shell",
+   "seed": 1152019,
+   "comment": "mljw-a1e3d7c147b7"
+  },
+  {
+   "run_id": "r-693b64cc95",
+   "scenario": "faulty_node",
+   "trial": 1,
+   "condition": "shell",
+   "seed": 1159938,
+   "comment": "mljw-0e07c1bd50df"
+  },
+  {
+   "run_id": "r-d30fa07acf",
+   "scenario": "faulty_node",
+   "trial": 2,
+   "condition": "shell",
+   "seed": 1167857,
+   "comment": "mljw-4fa2f3d184ec"
+  },
+  {
+   "run_id": "r-82e585f9f0",
+   "scenario": "rank_hang",
+   "trial": 0,
+   "condition": "script",
+   "seed": 418916,
+   "comment": "mljw-dfa0074c94f9"
+  },
+  {
+   "run_id": "r-460f7a8e67",
+   "scenario": "rank_hang",
+   "trial": 1,
+   "condition": "script",
+   "seed": 426835,
+   "comment": "mljw-7ad2bc9242f6"
+  },
+  {
+   "run_id": "r-89adb6a39c",
+   "scenario": "rank_hang",
+   "trial": 2,
+   "condition": "script",
+   "seed": 434754,
+   "comment": "mljw-1f24a7a67e4c"
+  },
+  {
+   "run_id": "r-ada2d399bb",
+   "scenario": "corrupt_checkpoint",
+   "trial": 0,
+   "condition": "script",
+   "seed": 523645,
+   "comment": "mljw-0930eb080ab8"
+  },
+  {
+   "run_id": "r-d92506c4dc",
+   "scenario": "corrupt_checkpoint",
+   "trial": 1,
+   "condition": "script",
+   "seed": 531564,
+   "comment": "mljw-e6cc1e04ac08"
+  },
+  {
+   "run_id": "r-bf0a9d5ee0",
+   "scenario": "corrupt_checkpoint",
+   "trial": 2,
+   "condition": "script",
+   "seed": 539483,
+   "comment": "mljw-44aefad3da9f"
+  },
+  {
+   "run_id": "r-d99229f231",
+   "scenario": "transient_ckpt_read",
+   "trial": 0,
+   "condition": "script",
+   "seed": 628374,
+   "comment": "mljw-46d632d1672e"
+  },
+  {
+   "run_id": "r-d48d9a33ff",
+   "scenario": "transient_ckpt_read",
+   "trial": 1,
+   "condition": "script",
+   "seed": 636293,
+   "comment": "mljw-a6f50e8392c8"
+  },
+  {
+   "run_id": "r-ac35a48fe0",
+   "scenario": "transient_ckpt_read",
+   "trial": 2,
+   "condition": "script",
+   "seed": 644212,
+   "comment": "mljw-71a018e24c79"
+  },
+  {
+   "run_id": "r-3572580ed9",
+   "scenario": "nan_persistent",
+   "trial": 0,
+   "condition": "script",
+   "seed": 733103,
+   "comment": "mljw-9c2711062cca"
+  },
+  {
+   "run_id": "r-c4f6bd2abf",
+   "scenario": "nan_persistent",
+   "trial": 1,
+   "condition": "script",
+   "seed": 741022,
+   "comment": "mljw-ca0ffc3e30b7"
+  },
+  {
+   "run_id": "r-6e7b1f947e",
+   "scenario": "nan_persistent",
+   "trial": 2,
+   "condition": "script",
+   "seed": 748941,
+   "comment": "mljw-b7d59d1d08d9"
+  },
+  {
+   "run_id": "r-23fb29849a",
+   "scenario": "faulty_node",
+   "trial": 0,
+   "condition": "script",
+   "seed": 1152019,
+   "comment": "mljw-3acffed5ed8f"
+  },
+  {
+   "run_id": "r-d26ceb44b3",
+   "scenario": "faulty_node",
+   "trial": 1,
+   "condition": "script",
+   "seed": 1159938,
+   "comment": "mljw-78896f0688fe"
+  },
+  {
+   "run_id": "r-9c8d71a299",
+   "scenario": "faulty_node",
+   "trial": 2,
+   "condition": "script",
+   "seed": 1167857,
+   "comment": "mljw-9b9151d822e3"
+  },
+  {
+   "run_id": "r-fd1c2a0a1c",
+   "scenario": "ddp_worker_loss",
+   "trial": 0,
+   "condition": "harness",
+   "seed": 942561,
+   "comment": "mljw-c31ffe25a757"
+  },
+  {
+   "run_id": "r-7bb92cf017",
+   "scenario": "ddp_worker_loss",
+   "trial": 1,
+   "condition": "harness",
+   "seed": 950480,
+   "comment": "mljw-ebba4b0da4a1"
+  },
+  {
+   "run_id": "r-4d6d85b7ae",
+   "scenario": "ddp_worker_loss",
+   "trial": 2,
+   "condition": "harness",
+   "seed": 958399,
+   "comment": "mljw-67b9801eb19e"
+  },
+  {
+   "run_id": "r-a607e60fcf",
+   "scenario": "ddp_collective_mismatch",
+   "trial": 0,
+   "condition": "harness",
+   "seed": 1047290,
+   "comment": "mljw-9d39cbf6f872"
+  },
+  {
+   "run_id": "r-26b52f4b4d",
+   "scenario": "ddp_collective_mismatch",
+   "trial": 1,
+   "condition": "harness",
+   "seed": 1055209,
+   "comment": "mljw-f0238e5ea230"
+  },
+  {
+   "run_id": "r-64d03987d9",
+   "scenario": "ddp_collective_mismatch",
+   "trial": 2,
+   "condition": "harness",
+   "seed": 1063128,
+   "comment": "mljw-2e564a1b6fd6"
+  },
+  {
+   "run_id": "r-dbe69275ce",
+   "scenario": "deterministic_code_bug",
+   "trial": 0,
+   "condition": "harness",
+   "seed": 1256748,
+   "comment": "mljw-f53a23a32815"
+  },
+  {
+   "run_id": "r-44b01d2b46",
+   "scenario": "deterministic_code_bug",
+   "trial": 1,
+   "condition": "harness",
+   "seed": 1264667,
+   "comment": "mljw-3f902fa1a6dc"
+  },
+  {
+   "run_id": "r-f4f5292b20",
+   "scenario": "deterministic_code_bug",
+   "trial": 2,
+   "condition": "harness",
+   "seed": 1272586,
+   "comment": "mljw-57c140e4c67f"
+  },
+  {
+   "run_id": "r-d4fcbd7bbe",
+   "scenario": "slow_checkpoint",
+   "trial": 0,
+   "condition": "harness",
+   "seed": 1361477,
+   "comment": "mljw-1d28a50ad4c6"
+  },
+  {
+   "run_id": "r-a86c20340a",
+   "scenario": "slow_checkpoint",
+   "trial": 1,
+   "condition": "harness",
+   "seed": 1369396,
+   "comment": "mljw-e506f00408cb"
+  },
+  {
+   "run_id": "r-7c91a47faf",
+   "scenario": "slow_checkpoint",
+   "trial": 2,
+   "condition": "harness",
+   "seed": 1377315,
+   "comment": "mljw-ee334b473d7a"
+  },
+  {
+   "run_id": "r-906ece8269",
+   "scenario": "eval_pause",
+   "trial": 0,
+   "condition": "harness",
+   "seed": 1466206,
+   "comment": "mljw-91c891df5c08"
+  },
+  {
+   "run_id": "r-c1e8f53ba7",
+   "scenario": "eval_pause",
+   "trial": 1,
+   "condition": "harness",
+   "seed": 1474125,
+   "comment": "mljw-f3b915b90660"
+  },
+  {
+   "run_id": "r-3a4cd2f248",
+   "scenario": "eval_pause",
+   "trial": 2,
+   "condition": "harness",
+   "seed": 1482044,
+   "comment": "mljw-992af10ff81f"
+  },
+  {
+   "run_id": "r-1528bd15d0",
+   "scenario": "ddp_worker_loss",
+   "trial": 0,
+   "condition": "shell",
+   "seed": 942561,
+   "comment": "mljw-6cc631f598a8"
+  },
+  {
+   "run_id": "r-38aa769032",
+   "scenario": "ddp_worker_loss",
+   "trial": 1,
+   "condition": "shell",
+   "seed": 950480,
+   "comment": "mljw-26935ed1d31e"
+  },
+  {
+   "run_id": "r-4a39b746b4",
+   "scenario": "ddp_worker_loss",
+   "trial": 2,
+   "condition": "shell",
+   "seed": 958399,
+   "comment": "mljw-2afa62b5190a"
+  },
+  {
+   "run_id": "r-49b26f6812",
+   "scenario": "ddp_collective_mismatch",
+   "trial": 0,
+   "condition": "shell",
+   "seed": 1047290,
+   "comment": "mljw-97400345c463"
+  },
+  {
+   "run_id": "r-0699314f9f",
+   "scenario": "ddp_collective_mismatch",
+   "trial": 1,
+   "condition": "shell",
+   "seed": 1055209,
+   "comment": "mljw-02a8ce4c7fc8"
+  },
+  {
+   "run_id": "r-7e4f8c8766",
+   "scenario": "ddp_collective_mismatch",
+   "trial": 2,
+   "condition": "shell",
+   "seed": 1063128,
+   "comment": "mljw-70f5d5013ebc"
+  },
+  {
+   "run_id": "r-d7f9712550",
+   "scenario": "deterministic_code_bug",
+   "trial": 0,
+   "condition": "shell",
+   "seed": 1256748,
+   "comment": "mljw-f5a9ee41a980"
+  },
+  {
+   "run_id": "r-cfa1d1cd09",
+   "scenario": "deterministic_code_bug",
+   "trial": 1,
+   "condition": "shell",
+   "seed": 1264667,
+   "comment": "mljw-3ac506e47587"
+  },
+  {
+   "run_id": "r-868814aca1",
+   "scenario": "deterministic_code_bug",
+   "trial": 2,
+   "condition": "shell",
+   "seed": 1272586,
+   "comment": "mljw-860320756388"
+  },
+  {
+   "run_id": "r-42fcee0726",
+   "scenario": "slow_checkpoint",
+   "trial": 0,
+   "condition": "shell",
+   "seed": 1361477,
+   "comment": "mljw-300ee8561e93"
+  },
+  {
+   "run_id": "r-2bfe0eb5eb",
+   "scenario": "slow_checkpoint",
+   "trial": 1,
+   "condition": "shell",
+   "seed": 1369396,
+   "comment": "mljw-94f48b61dd48"
+  },
+  {
+   "run_id": "r-ef6dd1956a",
+   "scenario": "slow_checkpoint",
+   "trial": 2,
+   "condition": "shell",
+   "seed": 1377315,
+   "comment": "mljw-84c16ea97a88"
+  },
+  {
+   "run_id": "r-a485bdc4b3",
+   "scenario": "eval_pause",
+   "trial": 0,
+   "condition": "shell",
+   "seed": 1466206,
+   "comment": "mljw-988c11158a4c"
+  },
+  {
+   "run_id": "r-c9ca395841",
+   "scenario": "eval_pause",
+   "trial": 1,
+   "condition": "shell",
+   "seed": 1474125,
+   "comment": "mljw-33e88e8417e5"
+  },
+  {
+   "run_id": "r-bb925e854f",
+   "scenario": "eval_pause",
+   "trial": 2,
+   "condition": "shell",
+   "seed": 1482044,
+   "comment": "mljw-a0dbdc0c9699"
+  },
+  {
+   "run_id": "r-796d5019a2",
+   "scenario": "ddp_worker_loss",
+   "trial": 0,
+   "condition": "script",
+   "seed": 942561,
+   "comment": "mljw-4d275c48d198"
+  },
+  {
+   "run_id": "r-f23f06e255",
+   "scenario": "ddp_worker_loss",
+   "trial": 1,
+   "condition": "script",
+   "seed": 950480,
+   "comment": "mljw-7df838681c20"
+  },
+  {
+   "run_id": "r-8316e61e58",
+   "scenario": "ddp_worker_loss",
+   "trial": 2,
+   "condition": "script",
+   "seed": 958399,
+   "comment": "mljw-09748cb81a88"
+  },
+  {
+   "run_id": "r-7f594e184c",
+   "scenario": "ddp_collective_mismatch",
+   "trial": 0,
+   "condition": "script",
+   "seed": 1047290,
+   "comment": "mljw-26b88650e98e"
+  },
+  {
+   "run_id": "r-786d366647",
+   "scenario": "ddp_collective_mismatch",
+   "trial": 1,
+   "condition": "script",
+   "seed": 1055209,
+   "comment": "mljw-254d3df08329"
+  },
+  {
+   "run_id": "r-fd4d0c7135",
+   "scenario": "ddp_collective_mismatch",
+   "trial": 2,
+   "condition": "script",
+   "seed": 1063128,
+   "comment": "mljw-831c8e0a932a"
+  },
+  {
+   "run_id": "r-1ee0617e73",
+   "scenario": "deterministic_code_bug",
+   "trial": 0,
+   "condition": "script",
+   "seed": 1256748,
+   "comment": "mljw-a16c1b576eab"
+  },
+  {
+   "run_id": "r-f3b63d98ff",
+   "scenario": "deterministic_code_bug",
+   "trial": 1,
+   "condition": "script",
+   "seed": 1264667,
+   "comment": "mljw-6e93654d356d"
+  },
+  {
+   "run_id": "r-1882259208",
+   "scenario": "deterministic_code_bug",
+   "trial": 2,
+   "condition": "script",
+   "seed": 1272586,
+   "comment": "mljw-4a69cc87fabd"
+  },
+  {
+   "run_id": "r-abd5771b4b",
+   "scenario": "slow_checkpoint",
+   "trial": 0,
+   "condition": "script",
+   "seed": 1361477,
+   "comment": "mljw-89456778506a"
+  },
+  {
+   "run_id": "r-cb7ab43403",
+   "scenario": "slow_checkpoint",
+   "trial": 1,
+   "condition": "script",
+   "seed": 1369396,
+   "comment": "mljw-5ca219a24e2a"
+  },
+  {
+   "run_id": "r-07a6a9738e",
+   "scenario": "slow_checkpoint",
+   "trial": 2,
+   "condition": "script",
+   "seed": 1377315,
+   "comment": "mljw-58d75a88c30e"
+  },
+  {
+   "run_id": "r-2cae1575a6",
+   "scenario": "eval_pause",
+   "trial": 0,
+   "condition": "script",
+   "seed": 1466206,
+   "comment": "mljw-a10f465f8ab5"
+  },
+  {
+   "run_id": "r-86caa31685",
+   "scenario": "eval_pause",
+   "trial": 1,
+   "condition": "script",
+   "seed": 1474125,
+   "comment": "mljw-e98ed2a81571"
+  },
+  {
+   "run_id": "r-076a3a8e1b",
+   "scenario": "eval_pause",
+   "trial": 2,
+   "condition": "script",
+   "seed": 1482044,
+   "comment": "mljw-1bf8903c544c"
+  }
+ ]
+}

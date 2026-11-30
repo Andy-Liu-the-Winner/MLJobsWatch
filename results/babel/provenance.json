@@ -1,0 +1,107 @@
+{
+ "backend": "babel",
+ "git_commit": "see runs",
+ "model_id": {
+  "harness": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "shell": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "script": null
+ },
+ "platform": "Linux-5.14.0-687.25.1.el9_8.x86_64-x86_64-with-glibc2.34",
+ "prompt_hash": {
+  "harness": "e4bf2a1357f4b007",
+  "shell": "b7254fb6dea71670 (Gate 3 shell rerun and scenario 6); 9e031595036e9430 (Gate 2)"
+ },
+ "provider": "openai",
+ "python": "3.12.13",
+ "resolved_config": {
+  "agent_options": {
+   "harness_interval_s": 15.0,
+   "mock_llm": false,
+   "model": null,
+   "provider": null,
+   "script_interval_s": 30.0,
+   "shell_interval_s": 30.0,
+   "shell_wall_limit_s": 2400.0
+  },
+  "babel": {
+   "account": null,
+   "max_active": 3,
+   "max_gpus_total": 6,
+   "out_dir": "/home/georgewu/mljw-eval/live",
+   "partition": "dei-group",
+   "run_root": "/home/georgewu/mljobswatch_runs",
+   "sbatch_bin": "/home/georgewu/mljw-bin/wrap/sbatch",
+   "step_sleep": 0.5,
+   "user": "georgewu",
+   "venv": "/home/georgewu/mljw-venv",
+   "walltime_s": 600,
+   "workload_dir": "/home/georgewu/MLJobsWatch/workload"
+  },
+  "episode_timeout_s": 1800.0,
+  "n_trials": 3,
+  "scenarios": [
+   "transient_ckpt_read"
+  ],
+  "sim": {
+   "ckpt_every": 100,
+   "heartbeat_stale_s": 60,
+   "horizon_s": 1800.0,
+   "keep": 3,
+   "log_every": 10,
+   "maintenance_s": 90.0,
+   "max_mem_gb": 64,
+   "mem_gb": 16,
+   "nan_steps": 3,
+   "pass_interval_s": 15.0,
+   "pause_fraction": 0.75,
+   "stall_seconds": 120,
+   "step_time_s": 0.52,
+   "steps": 600,
+   "time_limit_s": 600,
+   "verify_steps": 20,
+   "walltime_limit_s": 180
+  }
+ },
+ "note": "resolved_config, scenarios and n_trials above are from the last invocation (scenario 6 rerun); runs lists every invocation whose trials are scored.",
+ "runs": [
+  {
+   "what": "Gate 2 (proc_crash, 1 trial x 3 conditions)",
+   "conditions": [
+    "harness",
+    "shell",
+    "script"
+   ],
+   "commit": "not recorded (before f91d3fa)"
+  },
+  {
+   "what": "Gate 3 harness + script, 9 scenarios x 3 trials (scenario 6 replaced below), drivers 11332997, 11332998",
+   "conditions": [
+    "harness",
+    "script"
+   ],
+   "commit": "f91d3fa"
+  },
+  {
+   "what": "Gate 3 shell rerun after the blinding fix, 9 scenarios x 3 trials, driver 11336060",
+   "conditions": [
+    "shell"
+   ],
+   "commit": "2e083a5",
+   "note": "The first 30 Gate 3 shell trials were archived, not scored: 2 read the fault-injection code, 5 saw the scenario list via ps. ~/mljw-eval/archive_leaky_shell"
+  },
+  {
+   "what": "Scenario 6 (transient_ckpt_read) rerun, 3 trials x 3 conditions, driver 11336664",
+   "conditions": [
+    "harness",
+    "shell",
+    "script"
+   ],
+   "commit": "d954213",
+   "note": "The first 9 scenario-6 trials never injected a fault (it fired only on a checkpoint load); archived in ~/mljw-eval/archive_s6_nofault, not scored."
+  },
+  {
+   "what": "5x offline replay, driver 11336812",
+   "commit": "d954213"
+  }
+ ]
+}

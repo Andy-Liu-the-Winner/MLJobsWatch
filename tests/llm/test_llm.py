@@ -219,3 +219,25 @@ def test_anthropic_client_message_shapes():
     assert r.tool_calls[0].input == {"a": 1} and r.input_tokens == 7 and r.text == "hi"
     assert captured["tool_choice"] == {"type": "auto"} and captured["timeout"] == 5.0
     assert captured["messages"][1]["content"][0]["is_error"] is True
+
+
+# --------------------------------------------------------------------------- evaluation: no fallback
+
+
+def test_no_fallback_api_error_is_explicit_observe(inp):
+    d = pol(FakeClient([RuntimeError("boom")]), no_fallback=True).decide(inp)
+    assert d.action is Action.OBSERVE and d.rule == "llm_failure"
+    assert d.meta["llm_failure"].startswith("api_error") and "fallback" not in d.meta
+
+
+def test_no_fallback_ungrounded_is_explicit_failure(inp):
+    d = pol(FakeClient([submit(fname(inp), 80)]), no_fallback=True).decide(inp)
+    assert d.action is Action.OBSERVE and d.meta["llm_failure"] == "no_valid_citations"
+
+
+def test_repair_turn_fixes_an_ungrounded_citation(inp):
+    c = FakeClient([submit(fname(inp), 80), submit(fname(inp), 50)])
+    d = pol(c, no_fallback=True, repair_turns=1).decide(inp)
+    assert d.action is Action.RETRY and d.meta.get("repairs") == 1 and "llm_failure" not in d.meta
+    last = c.calls[1][1][-1]
+    assert last["role"] == "tool" and "rejected" in last["results"][0]["content"]

@@ -1,0 +1,251 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+% MLJobsWatch poster (CMU 11-768 AI Agents).
+% Compile with XeLaTeX or LuaLaTeX (Overleaf: Menu -> Compiler -> XeLaTeX),
+% because the template uses fontspec. Upload the figures/ folder too.
+% All numbers come from results/babel (live runs on the Babel cluster)
+% and results/tier2 (simulator runs) in the MLJobsWatch repository.
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass[25pt, a0paper, landscape]{tikzposter}
+
+% ==========================================
+% Packages & Font Setup
+% ==========================================
+\usepackage{fontspec}
+\setmainfont{FreeSerif}
+
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usetikzlibrary{arrows.meta, positioning}
+
+% Condition colours, the same as in the result figures (Okabe-Ito).
+\definecolor{harness}{HTML}{0072B2}
+\definecolor{shell}{HTML}{E69F00}
+\definecolor{rules}{HTML}{009E73}
+
+% ==========================================
+% Color & Theme Setup
+% ==========================================
+\usetheme{Board}
+\colorlet{backgroundcolor}{white}
+
+% ==========================================
+% Title Information
+% ==========================================
+\title{MLJobsWatch: Does a Monitoring Harness Help an LLM Agent Fix Broken ML Training Jobs?}
+\author{Andy Liu, George Wu}
+\institute{Language Technologies Institute, Carnegie Mellon University \quad (11-768 AI Agents)}
+
+\begin{document}
+
+\maketitle
+
+% ==========================================
+% 3-Column Poster Layout
+% ==========================================
+\begin{columns}
+
+    % ================= COLUMN 1 =================
+    \column{0.33}
+
+    \block{1. Overview / Introduction}{
+        GPU training jobs on shared clusters break, often at night: a process crashes, hangs, or
+        writes a broken checkpoint. A person must notice and restart the job by hand.
+
+        \vspace{0.3cm}
+        \textbf{Question:} does our harness help an LLM agent \textbf{find} and \textbf{fix} these
+        failures faster and better than the same LLM with raw shell commands, or a rule script?
+
+        \vspace{0.3cm}
+        \begin{itemize}
+            \item \textbf{Challenge:} quiet failures. A hung job and a healthy job saving a checkpoint
+                  both stop printing logs.
+            \item \textbf{Approach:} a clean evidence summary, a short menu of safe actions, and a
+                  guard that checks every decision.
+            \item \textbf{Contributions:} the harness, a blinded 14-fault benchmark on a real Slurm GPU
+                  cluster (Babel) plus a simulator, and a fair 3-way comparison.
+        \end{itemize}
+    }
+
+    \block{2. Methodology: What We Measure}{
+        Each test injects one fault at a hidden time $t_{\text{inj}}$. Only the scorer knows it.
+
+        \[
+        L_{\text{alert}} = t_{\text{alert}} - t_{\text{inj}}, \qquad
+        L_{\text{act}} = t_{\text{act}} - t_{\text{inj}}
+        \]
+        \[
+        T_{\text{active}} = \left(t_{\text{ver}} - t_{\text{inj}}\right) - W_{\text{queue}}
+        \]
+        \[
+        \text{verified} \iff \text{loss}(s^{*}) \text{ is finite},\;
+        s^{*} \ge s_{\text{resume}} + V,\; s^{*} > s_{\text{fail}}
+        \]
+        \[
+        \text{stability} = \frac{1}{|D|}\sum_{d \in D} \frac{\max_a \#\{\text{replays of } d \text{ that chose } a\}}{5}
+        \]
+
+        \textbf{Variable Definitions:}
+        \begin{itemize}
+            \item $t_{\text{alert}}, t_{\text{act}}$: first alert and first real action after the fault.
+            \item $t_{\text{ver}}$: job confirmed healthy. $W_{\text{queue}}$: Slurm queue wait
+                  (reported apart; no method controls it).
+            \item $s^{*}, s_{\text{resume}}, s_{\text{fail}}$: step checked, step resumed from, step
+                  reached before the failure; $V$ is a fixed margin.
+            \item $D$: saved decisions, each replayed 5 times on the same input.
+        \end{itemize}
+    }
+
+    \block{3. Step-by-Step Workflow (One Test)}{
+        \textbf{Step 1: Launch.} A real PyTorch job on Babel (1 GPU, or 2 for multi-GPU tests).
+        At most 3 tests and 6 GPUs at once.
+
+        \vspace{0.3cm}
+        \textbf{Step 2: Break it, blindly.} One of 14 faults (crash, hang, bad checkpoint, NaN loss,
+        bad node, code bug, \ldots). The agent never sees the test name or fault time: a check of 1,340
+        files found 0 leaks.
+
+        \vspace{0.3cm}
+        \textbf{Step 3: One method handles it.} No human help, no fallback to rules.
+
+        \vspace{0.3cm}
+        \textbf{Step 4: Score.} Check the log for a verified recovery, compare actions with the best
+        answer, and replay saved decisions 5 times.
+    }
+
+    % ================= COLUMN 2 =================
+    \column{0.33}
+
+    \block{4. Diagrams \& Architecture}{
+        \begin{center}
+        \begin{tikzpicture}[
+            box/.style={draw=harness, very thick, rounded corners=8pt, fill=harness!8,
+                        text width=8.4cm, minimum height=3.4cm, align=center, font=\normalsize},
+            arr/.style={-{Latex[length=7mm, width=5mm]}, line width=2.5pt, harness}]
+            \node[box] (src) at (0, 0)
+                {\textbf{5 evidence sources}\\ Slurm state, node \& GPU, logs \& metrics,
+                 per-process heartbeats, checkpoints};
+            \node[box] (ev) at (11.5, 0)
+                {\textbf{Evidence Builder}\\ one short summary; finds the first process that failed};
+            \node[box] (trig) at (23, 0)
+                {\textbf{Event trigger}\\ groups repeated alerts into one incident};
+            \node[box] (llm) at (23, -6.5)
+                {\textbf{LLM}\\ reads with safe tools, picks 1 of 5 actions and cites log lines};
+            \node[box] (guard) at (11.5, -6.5)
+                {\textbf{Safety Guard}\\ checks citations, rules, and retry budgets};
+            \node[box] (act) at (0, -6.5)
+                {\textbf{Act on Slurm}\\ restart, restart with a fix, cancel and restart, or ask a human};
+            \draw[arr] (src) -- (ev);
+            \draw[arr] (ev) -- (trig);
+            \draw[arr] (trig) -- (llm);
+            \draw[arr] (llm) -- (guard);
+            \draw[arr] (guard) -- (act);
+            \draw[arr] (act.west) -- ++(-1.3, 0) |- node[pos=0.25, left, font=\normalsize, text=black,
+                align=right] {check\\again} (src.west);
+        \end{tikzpicture}
+
+        \vspace{0.3cm}
+        \textit{Figure 1: The harness loop. Like a nurse's chart: the LLM reads a summary, not raw files.}
+        \end{center}
+
+        \begin{itemize}
+            \item \textcolor{harness}{\textbf{1. LLM + Harness}} (treatment): the loop above.
+            \item \textcolor{shell}{\textbf{2. LLM w/o Harness}} (ablation): the same LLM types its own
+                  shell commands (\texttt{squeue}, \texttt{tail}, \texttt{sbatch}); a wrapper blocks harm.
+            \item \textcolor{rules}{\textbf{3. Fixed Rules}} (baseline): Slurm status, error patterns,
+                  a log-silence timer. No LLM.
+        \end{itemize}
+        Same model for both LLMs: \texttt{deepseek-v4p1-flash} (Fireworks).
+    }
+
+    \block{5. Speed \& Cost Analysis}{
+        \begin{center}
+            \includegraphics[width=0.98\linewidth]{figures/fig2_speed.pdf}\\
+            \textit{Figure 2: Where the time goes (Babel, verified recoveries).}
+        \end{center}
+
+        \textbf{Speed:} first alert after 20 s with the harness, 40 s shell-only, 65 s rules. The
+        restart itself takes about the same time for all.
+
+        \vspace{0.3cm}
+        \textbf{Cost per test:} 5x fewer tokens than shell-only (48k vs.\ 243k), \$0.014 vs.\
+        \$0.067, and 17.5 vs.\ 62.6 tool calls. Least wasted GPU time: 1.07 h vs.\ 1.24 h and 1.28 h.
+    }
+
+    \block{6. Real-World Applications}{
+        \begin{itemize}
+            \item \textbf{Night-time on-call:} fix common failures in about 2 minutes; write a report
+                  when a human is needed.
+            \item \textbf{Shared clusters:} the guard and action menu keep the LLM away from other jobs.
+            \item \textbf{Cheaper agents:} 5x fewer tokens when watching many jobs all day.
+        \end{itemize}
+    }
+
+    % ================= COLUMN 3 =================
+    \column{0.34}
+
+    \block{7. Case Study: A Broken Checkpoint}{
+        \textbf{Input Scenario:} we corrupt the newest checkpoint; the restarted job cannot load it.
+        The right move: restart from the older, good checkpoint.
+
+        \begin{center}
+            \includegraphics[width=0.86\linewidth]{figures/fig5b_corrupt_checkpoint.pdf}\\
+            \textit{Figure 3: One example run per method on Babel.}
+        \end{center}
+
+        \textbf{Observed Outcome:} the harness read the load error and picked the older checkpoint
+        (112 s, 1 restart). Shell-only needed 2 restarts; the rules gave up. All trials: 3/3, 3/3, 0/3.
+    }
+
+    \block{8. Comparative Analysis (Babel, 93 live runs)}{
+        \normalsize \color{black}
+        \begin{center}
+        \resizebox{\linewidth}{!}{
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{l c c c}
+        \toprule
+        \textbf{Metric} & \textcolor{harness}{\textbf{LLM + Harness}} & \textcolor{shell}{\textbf{LLM w/o Harness}} & \textcolor{rules}{\textbf{Fixed Rules}} \\
+        \midrule
+        Verified recovery $\uparrow$ & 14/16 & \textbf{16/16} & 13/16 \\
+        Action sequence accuracy $\uparrow$ & \textbf{22/31} & 20/31 & 17/31 \\
+        Time to first alert (s) $\downarrow$ & \textbf{19.7} & 39.8 & 65.2 \\
+        Time to first action (s) $\downarrow$ & \textbf{34.9} & 61.3 & 65.2 \\
+        Active recovery time (s) $\downarrow$ & \textbf{121} & 151 & 146 \\
+        False escalations $\downarrow$ & \textbf{0/22} & \textbf{0/22} & 3/22 \\
+        Tokens per test (in + out) $\downarrow$ &\textbf{48k} & 243k & -- \\
+        LLM cost, all tests (USD) $\downarrow$ & \textbf{0.43} & 2.06 & -- \\
+        Decision stability (5 replays) $\uparrow$ & 0.93 & 0.83 & 1.00 \\
+        Unsafe actions $\downarrow$ & 0 & 0 & 0 \\
+        \bottomrule
+        \end{tabular}
+        }
+        \end{center}
+
+        \large
+        \textbf{Hypothesis} (the 210 simulator runs agree):
+        \begin{itemize}
+            \item \textbf{Supported:} faster detection and recovery, best actions, 5x lower LLM cost.
+            \item \textbf{Not supported:} higher verified recovery (it escalated on a faulty node).
+            \item \textbf{Caution:} 3 trials per test, so most 95\% intervals overlap: trends only.
+        \end{itemize}
+    }
+
+    \block{9. References}{
+        \small \color{black}
+        \begin{itemize}
+            \item [1] Yao, S., et al. (2023). ReAct: Synergizing Reasoning and Acting in Language Models.
+                  \textit{ICLR}.
+            \item [2] Yoo, A. B., Jette, M. A., \& Grondona, M. (2003). SLURM: Simple Linux Utility for
+                  Resource Management. \textit{JSSPP}.
+            \item [3] Jeon, M., et al. (2019). Analysis of Large-Scale Multi-Tenant GPU Clusters for DNN
+                  Training Workloads. \textit{USENIX ATC}.
+            \item [4] Li, S., et al. (2020). PyTorch Distributed: Experiences on Accelerating Data
+                  Parallel Training. \textit{PVLDB}.
+        \end{itemize}
+    }
+
+\end{columns}
+
+\end{document}
