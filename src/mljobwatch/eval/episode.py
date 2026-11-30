@@ -307,6 +307,25 @@ def _run_one(args) -> tuple[str, str]:
 # --------------------------------------------------------------------------- suite
 
 
+def write_provenance(out_dir: str, prov: dict) -> None:
+    """Write provenance.json without losing earlier invocations on the same folder.
+
+    A rerun of some conditions or scenarios keeps the earlier record under `history`, and
+    the per-condition model ids and prompt hashes of conditions it did not run."""
+    p = os.path.join(out_dir, "provenance.json")
+    os.makedirs(out_dir, exist_ok=True)
+    if os.path.exists(p):
+        with open(p) as f:
+            old = json.load(f)
+        prov = dict(prov)
+        prov["history"] = list(old.pop("history", [])) + [old]
+        for k in ("model_id", "prompt_hash"):
+            if isinstance(old.get(k), dict) and isinstance(prov.get(k), dict):
+                prov[k] = {**{c: v for c, v in old[k].items() if v is not None},
+                           **{c: v for c, v in prov[k].items() if v is not None}}
+    atomic_write_text(p, json.dumps(prov, indent=1, sort_keys=True, default=str))
+
+
 def assemble(out_dir: str, extra_provenance: Optional[dict] = None, validate: bool = True,
              extra_scan_dirs: Sequence[str] = ()) -> dict:
     """Join the per-trial results into the scorer files and check blinding."""
@@ -383,8 +402,7 @@ def run_suite(out_dir: str, *, scenarios: Optional[Sequence[str]] = None, condit
     progress(f"{len(plan)} trials planned, {len(plan) - len(todo)} already done, {len(todo)} to run")
     prov = provenance(conditions, opts, params, "sim", {"scenarios": [s.name for s in scs], "n_trials": n_trials,
                                                          "seed": seed, "conditions": list(conditions)})
-    os.makedirs(out_dir, exist_ok=True)
-    atomic_write_text(os.path.join(out_dir, "provenance.json"), json.dumps(prov, indent=1, sort_keys=True, default=str))
+    write_provenance(out_dir, prov)
     jobs = [(t, out_dir, params, opts) for t in todo]
     done = 0
     if workers <= 1:

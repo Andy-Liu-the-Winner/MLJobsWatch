@@ -353,3 +353,13 @@ def test_cli_reads_arguments_from_file(tmp_path):
     f.write_text("score-suite\n--out\n" + str(tmp_path / "nope") + "\n")
     with pytest.raises(Exception):
         main([f"@{f}"])  # parses, then fails only because the folder has no results
+
+
+def test_provenance_keeps_history(tmp_path):
+    from mljobwatch.eval.episode import write_provenance
+
+    write_provenance(str(tmp_path), {"git_commit": "a", "model_id": {"harness": "m", "shell": "m", "script": None}})
+    write_provenance(str(tmp_path), {"git_commit": "b", "model_id": {"harness": None, "shell": "m2", "script": None}})
+    p = json.load(open(tmp_path / "provenance.json"))
+    assert p["git_commit"] == "b" and p["history"][0]["git_commit"] == "a"
+    assert p["model_id"] == {"harness": "m", "shell": "m2"}

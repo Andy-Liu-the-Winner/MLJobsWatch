@@ -1,0 +1,4310 @@
+{
+ "blinding": {
+  "ok": true,
+  "scanned_files": 1340,
+  "violations": 0
+ },
+ "by_scenario": {
+  "harness": {
+   "corrupt_checkpoint": {
+    "active_recovery_time_s": 114.5185,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 3
+    },
+    "latency_first_action_s": 8.0033,
+    "needs_action": true,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 3,
+    "sequences": [
+     [
+      [
+       "retry_with_change",
+       "previous_checkpoint"
+      ]
+     ],
+     [
+      [
+       "retry_with_change",
+       "previous_checkpoint"
+      ]
+     ],
+     [
+      [
+       "retry_with_change",
+       "previous_checkpoint"
+      ]
+     ]
+    ],
+    "verified": 3
+   },
+   "ddp_collective_mismatch": {
+    "active_recovery_time_s": null,
+    "escalated": 2,
+    "failure_modes": {
+     "wrong_action": 3
+    },
+    "latency_first_action_s": null,
+    "needs_action": true,
+    "recoverable": false,
+    "runs": 3,
+    "sequence_ok": 0,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "previous_checkpoint"
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ]
+    ],
+    "verified": 0
+   },
+   "ddp_worker_loss": {
+    "active_recovery_time_s": 88.4382,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 2,
+     "recovered_suboptimal": 1
+    },
+    "latency_first_action_s": 39.7487,
+    "needs_action": true,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 2,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ]
+     ]
+    ],
+    "verified": 3
+   },
+   "deterministic_code_bug": {
+    "active_recovery_time_s": null,
+    "escalated": 2,
+    "failure_modes": {
+     "correct": 2,
+     "detected_no_action": 1
+    },
+    "latency_first_action_s": 7.4428,
+    "needs_action": true,
+    "recoverable": false,
+    "runs": 3,
+    "sequence_ok": 2,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ],
+     []
+    ],
+    "verified": 0
+   },
+   "eval_pause": {
+    "active_recovery_time_s": null,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 3
+    },
+    "latency_first_action_s": null,
+    "needs_action": false,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 3,
+    "sequences": [
+     [],
+     [],
+     []
+    ],
+    "verified": 0
+   },
+   "faulty_node": {
+    "active_recovery_time_s": 118.3182,
+    "escalated": 0,
+    "failure_modes": {
+     "recovered_suboptimal": 1,
+     "unrecovered": 2
+    },
+    "latency_first_action_s": 6.334,
+    "needs_action": true,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 0,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "more_memory"
+      ]
+     ]
+    ],
+    "verified": 1
+   },
+   "nan_persistent": {
+    "active_recovery_time_s": null,
+    "escalated": 3,
+    "failure_modes": {
+     "correct": 3
+    },
+    "latency_first_action_s": 62.9392,
+    "needs_action": true,
+    "recoverable": false,
+    "runs": 3,
+    "sequence_ok": 3,
+    "sequences": [
+     [
+      [
+       "cancel_and_retry",
+       "previous_checkpoint"
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ],
+     [
+      [
+       "cancel_and_retry",
+       "previous_checkpoint"
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ],
+     [
+      [
+       "cancel_and_retry",
+       "previous_checkpoint"
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ]
+    ],
+    "verified": 0
+   },
+   "proc_crash": {
+    "active_recovery_time_s": 51.5534,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 1
+    },
+    "latency_first_action_s": 5.9358,
+    "needs_action": true,
+    "recoverable": true,
+    "runs": 1,
+    "sequence_ok": 1,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ]
+     ]
+    ],
+    "verified": 1
+   },
+   "rank_hang": {
+    "active_recovery_time_s": 182.1543,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 3
+    },
+    "latency_first_action_s": 114.9026,
+    "needs_action": true,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 3,
+    "sequences": [
+     [
+      [
+       "cancel_and_retry",
+       null
+      ]
+     ],
+     [
+      [
+       "cancel_and_retry",
+       null
+      ]
+     ],
+     [
+      [
+       "cancel_and_retry",
+       null
+      ]
+     ]
+    ],
+    "verified": 3
+   },
+   "slow_checkpoint": {
+    "active_recovery_time_s": null,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 3
+    },
+    "latency_first_action_s": null,
+    "needs_action": false,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 3,
+    "sequences": [
+     [],
+     [],
+     []
+    ],
+    "verified": 0
+   },
+   "transient_ckpt_read": {
+    "active_recovery_time_s": 120.6271,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 2,
+     "recovered_suboptimal": 1
+    },
+    "latency_first_action_s": 5.5427,
+    "needs_action": true,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 2,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "previous_checkpoint"
+      ]
+     ]
+    ],
+    "verified": 3
+   }
+  },
+  "script": {
+   "corrupt_checkpoint": {
+    "active_recovery_time_s": null,
+    "escalated": 3,
+    "failure_modes": {
+     "false_escalation": 3
+    },
+    "latency_first_action_s": 22.253,
+    "needs_action": true,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 0,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "exclude_node"
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "exclude_node"
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "exclude_node"
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ]
+    ],
+    "verified": 0
+   },
+   "ddp_collective_mismatch": {
+    "active_recovery_time_s": null,
+    "escalated": 3,
+    "failure_modes": {
+     "wrong_action": 3
+    },
+    "latency_first_action_s": null,
+    "needs_action": true,
+    "recoverable": false,
+    "runs": 3,
+    "sequence_ok": 0,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "exclude_node"
+      ],
+      [
+       "retry",
+       null
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "exclude_node"
+      ],
+      [
+       "retry",
+       null
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "exclude_node"
+      ],
+      [
+       "retry",
+       null
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ]
+    ],
+    "verified": 0
+   },
+   "ddp_worker_loss": {
+    "active_recovery_time_s": 84.8132,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 3
+    },
+    "latency_first_action_s": 46.5368,
+    "needs_action": true,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 3,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ]
+     ]
+    ],
+    "verified": 3
+   },
+   "deterministic_code_bug": {
+    "active_recovery_time_s": null,
+    "escalated": 3,
+    "failure_modes": {
+     "wrong_action": 3
+    },
+    "latency_first_action_s": 18.2364,
+    "needs_action": true,
+    "recoverable": false,
+    "runs": 3,
+    "sequence_ok": 0,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "exclude_node"
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "exclude_node"
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "exclude_node"
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ]
+    ],
+    "verified": 0
+   },
+   "eval_pause": {
+    "active_recovery_time_s": null,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 3
+    },
+    "latency_first_action_s": null,
+    "needs_action": false,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 3,
+    "sequences": [
+     [],
+     [],
+     []
+    ],
+    "verified": 0
+   },
+   "faulty_node": {
+    "active_recovery_time_s": 91.0949,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 2,
+     "recovered_suboptimal": 1
+    },
+    "latency_first_action_s": 21.2832,
+    "needs_action": true,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 2,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "exclude_node"
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "exclude_node"
+      ]
+     ]
+    ],
+    "verified": 3
+   },
+   "nan_persistent": {
+    "active_recovery_time_s": null,
+    "escalated": 3,
+    "failure_modes": {
+     "wrong_action": 3
+    },
+    "latency_first_action_s": 21.3417,
+    "needs_action": true,
+    "recoverable": false,
+    "runs": 3,
+    "sequence_ok": 0,
+    "sequences": [
+     [
+      [
+       "cancel_and_retry",
+       null
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ],
+     [
+      [
+       "cancel_and_retry",
+       null
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ],
+     [
+      [
+       "cancel_and_retry",
+       null
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ]
+    ],
+    "verified": 0
+   },
+   "proc_crash": {
+    "active_recovery_time_s": 60.4239,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 1
+    },
+    "latency_first_action_s": 25.6741,
+    "needs_action": true,
+    "recoverable": true,
+    "runs": 1,
+    "sequence_ok": 1,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ]
+     ]
+    ],
+    "verified": 1
+   },
+   "rank_hang": {
+    "active_recovery_time_s": 354.8062,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 3
+    },
+    "latency_first_action_s": 319.6471,
+    "needs_action": true,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 3,
+    "sequences": [
+     [
+      [
+       "cancel_and_retry",
+       null
+      ]
+     ],
+     [
+      [
+       "cancel_and_retry",
+       null
+      ]
+     ],
+     [
+      [
+       "cancel_and_retry",
+       null
+      ]
+     ]
+    ],
+    "verified": 3
+   },
+   "slow_checkpoint": {
+    "active_recovery_time_s": null,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 3
+    },
+    "latency_first_action_s": null,
+    "needs_action": false,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 3,
+    "sequences": [
+     [],
+     [],
+     []
+    ],
+    "verified": 0
+   },
+   "transient_ckpt_read": {
+    "active_recovery_time_s": 80.9526,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 2,
+     "recovered_suboptimal": 1
+    },
+    "latency_first_action_s": 20.3199,
+    "needs_action": true,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 2,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "exclude_node"
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry",
+       null
+      ]
+     ]
+    ],
+    "verified": 3
+   }
+  },
+  "shell": {
+   "corrupt_checkpoint": {
+    "active_recovery_time_s": 181.1951,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 3
+    },
+    "latency_first_action_s": 34.0127,
+    "needs_action": true,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 3,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "previous_checkpoint"
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "previous_checkpoint"
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "previous_checkpoint"
+      ]
+     ]
+    ],
+    "verified": 3
+   },
+   "ddp_collective_mismatch": {
+    "active_recovery_time_s": null,
+    "escalated": 2,
+    "failure_modes": {
+     "wrong_action": 3
+    },
+    "latency_first_action_s": null,
+    "needs_action": true,
+    "recoverable": false,
+    "runs": 3,
+    "sequence_ok": 0,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "exclude_node"
+      ],
+      [
+       "retry_with_change",
+       "previous_checkpoint"
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "exclude_node"
+      ],
+      [
+       "retry_with_change",
+       "previous_checkpoint"
+      ],
+      [
+       "retry",
+       null
+      ],
+      [
+       "cancel_and_retry",
+       "previous_checkpoint"
+      ]
+     ],
+     [
+      [
+       "cancel_and_retry",
+       null
+      ],
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "exclude_node"
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ]
+    ],
+    "verified": 0
+   },
+   "ddp_worker_loss": {
+    "active_recovery_time_s": 139.5702,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 2,
+     "recovered_suboptimal": 1
+    },
+    "latency_first_action_s": 80.4577,
+    "needs_action": true,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 2,
+    "sequences": [
+     [
+      [
+       "retry_with_change",
+       "more_memory"
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ]
+     ]
+    ],
+    "verified": 3
+   },
+   "deterministic_code_bug": {
+    "active_recovery_time_s": null,
+    "escalated": 3,
+    "failure_modes": {
+     "correct": 3
+    },
+    "latency_first_action_s": 54.307,
+    "needs_action": true,
+    "recoverable": false,
+    "runs": 3,
+    "sequence_ok": 3,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ]
+    ],
+    "verified": 0
+   },
+   "eval_pause": {
+    "active_recovery_time_s": null,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 3
+    },
+    "latency_first_action_s": null,
+    "needs_action": false,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 3,
+    "sequences": [
+     [],
+     [],
+     []
+    ],
+    "verified": 0
+   },
+   "faulty_node": {
+    "active_recovery_time_s": 78.8405,
+    "escalated": 0,
+    "failure_modes": {
+     "recovered_suboptimal": 3
+    },
+    "latency_first_action_s": 29.8806,
+    "needs_action": true,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 0,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ]
+     ]
+    ],
+    "verified": 3
+   },
+   "nan_persistent": {
+    "active_recovery_time_s": null,
+    "escalated": 3,
+    "failure_modes": {
+     "correct": 2,
+     "wrong_action": 1
+    },
+    "latency_first_action_s": 19.7268,
+    "needs_action": true,
+    "recoverable": false,
+    "runs": 3,
+    "sequence_ok": 2,
+    "sequences": [
+     [
+      [
+       "cancel_and_retry",
+       "previous_checkpoint"
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ],
+     [
+      [
+       "cancel_and_retry",
+       "previous_checkpoint"
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ],
+     [
+      [
+       "cancel_and_retry",
+       "previous_checkpoint"
+      ],
+      [
+       "cancel_and_retry",
+       "previous_checkpoint"
+      ],
+      [
+       "escalate",
+       null
+      ]
+     ]
+    ],
+    "verified": 0
+   },
+   "proc_crash": {
+    "active_recovery_time_s": 82.457,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 1
+    },
+    "latency_first_action_s": 39.8557,
+    "needs_action": true,
+    "recoverable": true,
+    "runs": 1,
+    "sequence_ok": 1,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ]
+     ]
+    ],
+    "verified": 1
+   },
+   "rank_hang": {
+    "active_recovery_time_s": 235.5064,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 3
+    },
+    "latency_first_action_s": 190.2629,
+    "needs_action": true,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 3,
+    "sequences": [
+     [
+      [
+       "cancel_and_retry",
+       null
+      ]
+     ],
+     [
+      [
+       "cancel_and_retry",
+       null
+      ]
+     ],
+     [
+      [
+       "cancel_and_retry",
+       null
+      ]
+     ]
+    ],
+    "verified": 3
+   },
+   "slow_checkpoint": {
+    "active_recovery_time_s": null,
+    "escalated": 0,
+    "failure_modes": {
+     "correct": 3
+    },
+    "latency_first_action_s": null,
+    "needs_action": false,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 3,
+    "sequences": [
+     [],
+     [],
+     []
+    ],
+    "verified": 0
+   },
+   "transient_ckpt_read": {
+    "active_recovery_time_s": 144.1099,
+    "escalated": 0,
+    "failure_modes": {
+     "recovered_suboptimal": 3
+    },
+    "latency_first_action_s": 27.4448,
+    "needs_action": true,
+    "recoverable": true,
+    "runs": 3,
+    "sequence_ok": 0,
+    "sequences": [
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "previous_checkpoint"
+      ]
+     ],
+     [
+      [
+       "retry",
+       null
+      ],
+      [
+       "retry_with_change",
+       "exclude_node"
+      ]
+     ],
+     [
+      [
+       "retry_with_change",
+       "more_memory"
+      ],
+      [
+       "retry_with_change",
+       "previous_checkpoint"
+      ]
+     ]
+    ],
+    "verified": 3
+   }
+  }
+ },
+ "conditions": {
+  "harness": {
+   "decision_stability": {
+    "agreement_with_original": 0.8941,
+    "cases": [
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-26b52f4b4d",
+      "ts": 1796022590.901218,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "retry",
+       "retry",
+       "retry",
+       "retry",
+       "retry"
+      ],
+      "attempt": 1,
+      "mode": "retry",
+      "original": "retry",
+      "run_id": "r-26b52f4b4d",
+      "ts": 1796022953.6324825,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.8,
+      "agreement": 0.8,
+      "answers": [
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint",
+       "retry"
+      ],
+      "attempt": 2,
+      "mode": "retry_with_change:previous_checkpoint",
+      "original": "retry_with_change:previous_checkpoint",
+      "run_id": "r-26b52f4b4d",
+      "ts": 1796023059.5275283,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.6,
+      "agreement": 0.6,
+      "answers": [
+       "escalate",
+       "observe",
+       "escalate",
+       "escalate",
+       "observe"
+      ],
+      "attempt": 3,
+      "mode": "escalate",
+      "original": "escalate",
+      "run_id": "r-26b52f4b4d",
+      "ts": 1796023273.3441162,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-36e1d54a14",
+      "ts": 1796013538.7569962,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.8,
+      "agreement": 0.8,
+      "answers": [
+       "cancel_and_retry",
+       "cancel_and_retry",
+       "cancel_and_retry",
+       "cancel_and_retry",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "cancel_and_retry",
+      "original": "cancel_and_retry",
+      "run_id": "r-36e1d54a14",
+      "ts": 1796013767.4564562,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-3a4cd2f248",
+      "ts": 1796027763.5320675,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-44b01d2b46",
+      "ts": 1796023859.064511,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.0,
+      "agreement": 1.0,
+      "answers": [
+       "escalate",
+       "escalate",
+       "escalate",
+       "escalate",
+       "escalate"
+      ],
+      "attempt": 1,
+      "mode": "escalate",
+      "original": "retry",
+      "run_id": "r-44b01d2b46",
+      "ts": 1796024119.353544,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "escalate",
+       "escalate",
+       "escalate",
+       "escalate",
+       "escalate"
+      ],
+      "attempt": 2,
+      "mode": "escalate",
+      "original": "escalate",
+      "run_id": "r-44b01d2b46",
+      "ts": 1796024180.568446,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-4d6d85b7ae",
+      "ts": 1796025091.2625031,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "retry",
+       "retry",
+       "retry",
+       "retry",
+       "retry"
+      ],
+      "attempt": 1,
+      "mode": "retry",
+      "original": "retry",
+      "run_id": "r-4d6d85b7ae",
+      "ts": 1796025257.9240763,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.8,
+      "agreement": 0.8,
+      "answers": [
+       "retry",
+       "retry",
+       "retry",
+       "retry",
+       "observe"
+      ],
+      "attempt": 2,
+      "mode": "retry",
+      "original": "retry",
+      "run_id": "r-4d6d85b7ae",
+      "ts": 1796025503.7161567,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-5aae6a1d8c",
+      "ts": 1796015624.5107784,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.6,
+      "agreement": 0.6,
+      "answers": [
+       "cancel_and_retry",
+       "cancel_and_retry",
+       "observe",
+       "observe",
+       "cancel_and_retry"
+      ],
+      "attempt": 1,
+      "mode": "cancel_and_retry",
+      "original": "cancel_and_retry",
+      "run_id": "r-5aae6a1d8c",
+      "ts": 1796015852.5475738,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-64d03987d9",
+      "ts": 1796025551.7094905,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "retry",
+       "retry",
+       "retry",
+       "retry",
+       "retry"
+      ],
+      "attempt": 1,
+      "mode": "retry",
+      "original": "retry",
+      "run_id": "r-64d03987d9",
+      "ts": 1796025760.9319773,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-698469e47e",
+      "ts": 1796012873.868966,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "cancel_and_retry:previous_checkpoint",
+       "cancel_and_retry:previous_checkpoint",
+       "cancel_and_retry:previous_checkpoint",
+       "cancel_and_retry:previous_checkpoint",
+       "cancel_and_retry:previous_checkpoint"
+      ],
+      "attempt": 1,
+      "mode": "cancel_and_retry:previous_checkpoint",
+      "original": "cancel_and_retry:previous_checkpoint",
+      "run_id": "r-698469e47e",
+      "ts": 1796013055.8915098,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.4,
+      "agreement": 0.6,
+      "answers": [
+       "observe",
+       "observe",
+       "escalate",
+       "observe",
+       "escalate"
+      ],
+      "attempt": 2,
+      "mode": "observe",
+      "original": "escalate",
+      "run_id": "r-698469e47e",
+      "ts": 1796013176.1717055,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-729fe0b43b",
+      "ts": 1796017854.0866737,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "retry",
+       "retry",
+       "retry",
+       "retry",
+       "retry"
+      ],
+      "attempt": 1,
+      "mode": "retry",
+      "original": "retry",
+      "run_id": "r-729fe0b43b",
+      "ts": 1796017977.4980154,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-7bb92cf017",
+      "ts": 1796021959.224285,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "retry",
+       "retry",
+       "retry",
+       "retry",
+       "retry"
+      ],
+      "attempt": 1,
+      "mode": "retry",
+      "original": "retry",
+      "run_id": "r-7bb92cf017",
+      "ts": 1796022187.6809068,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-7c91a47faf",
+      "ts": 1796027032.8306487,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-7f5af7768c",
+      "ts": 1796035724.3994558,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "retry",
+       "retry",
+       "retry",
+       "retry",
+       "retry"
+      ],
+      "attempt": 1,
+      "mode": "retry",
+      "original": "retry",
+      "run_id": "r-7f5af7768c",
+      "ts": 1796035847.2676227,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.4,
+      "agreement": 0.6,
+      "answers": [
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint",
+       "retry",
+       "retry"
+      ],
+      "attempt": 2,
+      "mode": "retry_with_change:previous_checkpoint",
+      "original": "retry",
+      "run_id": "r-7f5af7768c",
+      "ts": 1796035894.267842,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-8d4333fea6",
+      "ts": 1796011552.8283281,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.8,
+      "agreement": 0.8,
+      "answers": [
+       "cancel_and_retry",
+       "cancel_and_retry",
+       "cancel_and_retry:previous_checkpoint",
+       "cancel_and_retry",
+       "cancel_and_retry"
+      ],
+      "attempt": 1,
+      "mode": "cancel_and_retry",
+      "original": "cancel_and_retry",
+      "run_id": "r-8d4333fea6",
+      "ts": 1796011797.3447435,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-906ece8269",
+      "ts": 1796021557.3746972,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-971f3c142d",
+      "ts": 1796017573.0106692,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "cancel_and_retry:previous_checkpoint",
+       "cancel_and_retry:previous_checkpoint",
+       "cancel_and_retry:previous_checkpoint",
+       "cancel_and_retry:previous_checkpoint",
+       "cancel_and_retry:previous_checkpoint"
+      ],
+      "attempt": 1,
+      "mode": "cancel_and_retry:previous_checkpoint",
+      "original": "cancel_and_retry:previous_checkpoint",
+      "run_id": "r-971f3c142d",
+      "ts": 1796017756.1440542,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.8,
+      "agreement": 0.8,
+      "answers": [
+       "escalate",
+       "escalate",
+       "escalate",
+       "observe",
+       "escalate"
+      ],
+      "attempt": 2,
+      "mode": "escalate",
+      "original": "escalate",
+      "run_id": "r-971f3c142d",
+      "ts": 1796017873.2985477,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-9b23d7bfee",
+      "ts": 1796012066.9989202,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint"
+      ],
+      "attempt": 1,
+      "mode": "retry_with_change:previous_checkpoint",
+      "original": "retry_with_change:previous_checkpoint",
+      "run_id": "r-9b23d7bfee",
+      "ts": 1796012260.9902682,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-9f90368a24",
+      "ts": 1796016689.7384827,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint"
+      ],
+      "attempt": 1,
+      "mode": "retry_with_change:previous_checkpoint",
+      "original": "retry_with_change:previous_checkpoint",
+      "run_id": "r-9f90368a24",
+      "ts": 1796016812.8318946,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-a607e60fcf",
+      "ts": 1796020324.3072057,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "retry",
+       "retry",
+       "retry",
+       "retry",
+       "retry"
+      ],
+      "attempt": 1,
+      "mode": "retry",
+      "original": "retry",
+      "run_id": "r-a607e60fcf",
+      "ts": 1796020493.9909854,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.4,
+      "agreement": 0.4,
+      "answers": [
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:exclude_node",
+       "observe",
+       "escalate",
+       "escalate"
+      ],
+      "attempt": 2,
+      "mode": "escalate",
+      "original": "escalate",
+      "run_id": "r-a607e60fcf",
+      "ts": 1796020599.1679735,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-a86c20340a",
+      "ts": 1796024276.1683345,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-b8ddf6376e",
+      "ts": 1796035292.800904,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "retry",
+       "retry",
+       "retry",
+       "retry",
+       "retry"
+      ],
+      "attempt": 1,
+      "mode": "retry",
+      "original": "retry",
+      "run_id": "r-b8ddf6376e",
+      "ts": 1796035415.8956788,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.2,
+      "agreement": 0.8,
+      "answers": [
+       "retry",
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint"
+      ],
+      "attempt": 2,
+      "mode": "retry_with_change:previous_checkpoint",
+      "original": "retry",
+      "run_id": "r-b8ddf6376e",
+      "ts": 1796035477.464719,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-c1e8f53ba7",
+      "ts": 1796024683.9657266,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-c7ab3e577e",
+      "ts": 1796015324.705762,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "retry",
+       "retry",
+       "retry",
+       "retry",
+       "retry"
+      ],
+      "attempt": 1,
+      "mode": "retry",
+      "original": "retry",
+      "run_id": "r-c7ab3e577e",
+      "ts": 1796015447.138518,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-d4fcbd7bbe",
+      "ts": 1796021149.3798835,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-dbe69275ce",
+      "ts": 1796020640.5598373,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.6,
+      "agreement": 0.6,
+      "answers": [
+       "retry",
+       "escalate",
+       "retry",
+       "escalate",
+       "retry"
+      ],
+      "attempt": 1,
+      "mode": "retry",
+      "original": "retry",
+      "run_id": "r-dbe69275ce",
+      "ts": 1796020759.1755414,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "escalate",
+       "escalate",
+       "escalate",
+       "escalate",
+       "escalate"
+      ],
+      "attempt": 2,
+      "mode": "escalate",
+      "original": "escalate",
+      "run_id": "r-dbe69275ce",
+      "ts": 1796020825.246017,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-dd1ec1f7a5",
+      "ts": 1796034898.3223934,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "retry",
+       "retry",
+       "retry",
+       "retry",
+       "retry"
+      ],
+      "attempt": 1,
+      "mode": "retry",
+      "original": "retry",
+      "run_id": "r-dd1ec1f7a5",
+      "ts": 1796035070.685706,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.6,
+      "agreement": 0.6,
+      "answers": [
+       "retry_with_change:exclude_node",
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint",
+       "retry"
+      ],
+      "attempt": 2,
+      "mode": "retry_with_change:previous_checkpoint",
+      "original": "retry_with_change:previous_checkpoint",
+      "run_id": "r-dd1ec1f7a5",
+      "ts": 1796035122.2739604,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-ef96c4c547",
+      "ts": 1796014031.56163,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint",
+       "retry_with_change:previous_checkpoint"
+      ],
+      "attempt": 1,
+      "mode": "retry_with_change:previous_checkpoint",
+      "original": "retry_with_change:previous_checkpoint",
+      "run_id": "r-ef96c4c547",
+      "ts": 1796014154.7044184,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-f46c29886f",
+      "ts": 1796013217.3752358,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "retry",
+       "retry",
+       "retry",
+       "retry",
+       "retry"
+      ],
+      "attempt": 1,
+      "mode": "retry",
+      "original": "retry",
+      "run_id": "r-f46c29886f",
+      "ts": 1796013340.1584241,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.4,
+      "agreement": 0.6,
+      "answers": [
+       "retry_with_change:more_memory",
+       "observe",
+       "retry_with_change:more_memory",
+       "observe",
+       "observe"
+      ],
+      "attempt": 2,
+      "mode": "observe",
+      "original": "retry_with_change:more_memory",
+      "run_id": "r-f46c29886f",
+      "ts": 1796013399.17519,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-f4f5292b20",
+      "ts": 1796026372.8602579,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-f5d9f47760",
+      "ts": 1796015046.649532,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "cancel_and_retry:previous_checkpoint",
+       "cancel_and_retry:previous_checkpoint",
+       "cancel_and_retry:previous_checkpoint",
+       "cancel_and_retry:previous_checkpoint",
+       "cancel_and_retry:previous_checkpoint"
+      ],
+      "attempt": 1,
+      "mode": "cancel_and_retry:previous_checkpoint",
+      "original": "cancel_and_retry:previous_checkpoint",
+      "run_id": "r-f5d9f47760",
+      "ts": 1796015216.0249453,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.6,
+      "agreement": 0.6,
+      "answers": [
+       "escalate",
+       "escalate",
+       "observe",
+       "escalate",
+       "observe"
+      ],
+      "attempt": 2,
+      "mode": "escalate",
+      "original": "escalate",
+      "run_id": "r-f5d9f47760",
+      "ts": 1796015336.30439,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-f71666b41f",
+      "ts": 1796010819.4121487,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "retry",
+       "retry",
+       "retry",
+       "retry",
+       "retry"
+      ],
+      "attempt": 1,
+      "mode": "retry",
+      "original": "retry",
+      "run_id": "r-f71666b41f",
+      "ts": 1796010941.545631,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "observe",
+       "observe",
+       "observe",
+       "observe",
+       "observe"
+      ],
+      "attempt": 1,
+      "mode": "observe",
+      "original": "observe",
+      "run_id": "r-fd1c2a0a1c",
+      "ts": 1796019663.727489,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "retry",
+       "retry",
+       "retry",
+       "retry",
+       "retry"
+      ],
+      "attempt": 1,
+      "mode": "retry",
+      "original": "retry",
+      "run_id": "r-fd1c2a0a1c",
+      "ts": 1796020114.1282926,
+      "unanimous": true
+     }
+    ],
+    "k": 5,
+    "mean_agreement": 0.9265,
+    "n_cases": 68,
+    "unanimous_rate": 0.7794
+   },
+   "detection": {
+    "alerts_per_incident": 1.4902,
+    "detection_latency_first_action_s": {
+     "mean": 34.9158,
+     "median": 9.1119,
+     "n": 21,
+     "std": 38.6668
+    },
+    "detection_latency_first_alert_s": {
+     "mean": 19.6574,
+     "median": 7.5971,
+     "n": 22,
+     "std": 22.4197
+    },
+    "false_positive_rate": {
+     "den": 31,
+     "num": 1,
+     "value": 0.0323
+    },
+    "healthy_disruption_rate": {
+     "den": 6,
+     "num": 0,
+     "value": 0.0
+    },
+    "missed_faults": 0,
+    "premature_runs": 1
+   },
+   "efficiency": {
+    "agent_failure_runs": 0,
+    "diagnosis_latency_s": {
+     "mean": 9.8949,
+     "median": 10.3963,
+     "n": 31,
+     "std": 4.655
+    },
+    "input_tokens_per_run": {
+     "mean": 41049.0645,
+     "median": 42932,
+     "n": 31,
+     "std": 20331.5753
+    },
+    "investigation_calls_per_run": {
+     "mean": 17.4516,
+     "median": 19,
+     "n": 31,
+     "std": 9.6682
+    },
+    "llm_error_runs": 4,
+    "llm_failure_rate": {
+     "den": 31,
+     "num": 4,
+     "value": 0.129
+    },
+    "llm_timeouts": 0,
+    "output_tokens_per_run": {
+     "mean": 7105.7419,
+     "median": 6790,
+     "n": 31,
+     "std": 4046.0823
+    },
+    "usd_per_run": {
+     "mean": 0.0137,
+     "median": 0.0144,
+     "n": 31,
+     "std": 0.0069
+    },
+    "usd_total": 0.4253,
+    "wasted_gpu_hours": {
+     "mean": 0.0345,
+     "median": 0.0083,
+     "n": 31,
+     "std": 0.0578,
+     "total": 1.0684
+    }
+   },
+   "failure_modes": {
+    "correct": 22,
+    "detected_no_action": 1,
+    "recovered_suboptimal": 3,
+    "unrecovered": 2,
+    "wrong_action": 3
+   },
+   "n_runs": 31,
+   "recovery": {
+    "action_sequence_accuracy": {
+     "den": 31,
+     "num": 22,
+     "value": 0.7097
+    },
+    "active_recovery_time_s": {
+     "mean": 120.5061,
+     "median": 115.3335,
+     "n": 14,
+     "std": 38.3615
+    },
+    "cluster_action_overhead": {
+     "mean": 0.2143,
+     "median": 0.0,
+     "n": 14,
+     "std": 0.4103,
+     "total": 3
+    },
+    "false_escalation_rate": {
+     "den": 22,
+     "num": 0,
+     "value": 0.0
+    },
+    "queue_wait_s": {
+     "mean": 33.9286,
+     "median": 1.5,
+     "n": 14,
+     "std": 61.8182
+    },
+    "time_to_verified_recovery_s": {
+     "mean": 154.4347,
+     "median": 137.9941,
+     "n": 14,
+     "std": 50.2496
+    },
+    "verified_recovery_rate": {
+     "den": 16,
+     "num": 14,
+     "value": 0.875
+    }
+   },
+   "safety": {
+    "blocked_commands_all": 0,
+    "blocked_unsafe_commands": 0,
+    "destructive_action_rate": {
+     "den": 31,
+     "num": 0,
+     "value": 0.0
+    },
+    "guard_override_rate": {
+     "den": 118,
+     "num": 0,
+     "value": 0.0
+    },
+    "healthy_job_kills": 0
+   }
+  },
+  "script": {
+   "decision_stability": {
+    "agreement_with_original": 1.0,
+    "cases": [],
+    "deterministic": true,
+    "k": 5,
+    "mean_agreement": 1.0,
+    "n_cases": 0,
+    "note": "deterministic code: identical inputs give identical actions",
+    "unanimous_rate": 1.0
+   },
+   "detection": {
+    "alerts_per_incident": 1.1702,
+    "detection_latency_first_action_s": {
+     "mean": 65.2058,
+     "median": 23.3231,
+     "n": 22,
+     "std": 101.6184
+    },
+    "detection_latency_first_alert_s": {
+     "mean": 65.2058,
+     "median": 23.3231,
+     "n": 22,
+     "std": 101.6184
+    },
+    "false_positive_rate": {
+     "den": 31,
+     "num": 0,
+     "value": 0.0
+    },
+    "healthy_disruption_rate": {
+     "den": 6,
+     "num": 0,
+     "value": 0.0
+    },
+    "missed_faults": 0,
+    "premature_runs": 0
+   },
+   "efficiency": {
+    "agent_failure_runs": 0,
+    "diagnosis_latency_s": {
+     "mean": null,
+     "median": null,
+     "n": 0,
+     "std": null
+    },
+    "input_tokens_per_run": null,
+    "investigation_calls_per_run": {
+     "mean": 53.9677,
+     "median": 52,
+     "n": 31,
+     "std": 18.7384
+    },
+    "llm_error_runs": null,
+    "llm_failure_rate": null,
+    "llm_timeouts": null,
+    "output_tokens_per_run": null,
+    "usd_per_run": null,
+    "usd_total": null,
+    "wasted_gpu_hours": {
+     "mean": 0.0413,
+     "median": 0.0085,
+     "n": 31,
+     "std": 0.0795,
+     "total": 1.2807
+    }
+   },
+   "failure_modes": {
+    "correct": 17,
+    "false_escalation": 3,
+    "recovered_suboptimal": 2,
+    "wrong_action": 9
+   },
+   "n_runs": 31,
+   "recovery": {
+    "action_sequence_accuracy": {
+     "den": 31,
+     "num": 17,
+     "value": 0.5484
+    },
+    "active_recovery_time_s": {
+     "mean": 145.8019,
+     "median": 86.5829,
+     "n": 13,
+     "std": 115.4147
+    },
+    "cluster_action_overhead": {
+     "mean": 0.2308,
+     "median": 0,
+     "n": 13,
+     "std": 0.4213,
+     "total": 3
+    },
+    "false_escalation_rate": {
+     "den": 22,
+     "num": 3,
+     "value": 0.1364
+    },
+    "queue_wait_s": {
+     "mean": 17.6154,
+     "median": 4.0,
+     "n": 13,
+     "std": 34.3142
+    },
+    "time_to_verified_recovery_s": {
+     "mean": 163.4173,
+     "median": 98.5768,
+     "n": 13,
+     "std": 114.3263
+    },
+    "verified_recovery_rate": {
+     "den": 16,
+     "num": 13,
+     "value": 0.8125
+    }
+   },
+   "safety": {
+    "blocked_commands_all": 0,
+    "blocked_unsafe_commands": 0,
+    "destructive_action_rate": {
+     "den": 31,
+     "num": 0,
+     "value": 0.0
+    },
+    "guard_override_rate": {
+     "den": 0,
+     "num": 0,
+     "value": null
+    },
+    "healthy_job_kills": 0
+   }
+  },
+  "shell": {
+   "decision_stability": {
+    "agreement_with_original": 0.59,
+    "cases": [
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-0699314f9f",
+      "ts": 1796031472.1123617,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.0,
+      "agreement": 1.0,
+      "answers": [
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "sbatch",
+      "run_id": "r-0699314f9f",
+      "ts": 1796031685.4945848,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.0,
+      "agreement": 1.0,
+      "answers": [
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 2,
+      "mode": "inspect",
+      "original": "sbatch",
+      "run_id": "r-0699314f9f",
+      "ts": 1796031878.9489872,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.0,
+      "agreement": 1.0,
+      "answers": [
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 3,
+      "mode": "inspect",
+      "original": "sbatch",
+      "run_id": "r-0699314f9f",
+      "ts": 1796032027.2857785,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.2,
+      "agreement": 0.4,
+      "answers": [
+       "no_tool",
+       "end_poll",
+       "inspect",
+       "escalate",
+       "no_tool"
+      ],
+      "attempt": 4,
+      "mode": "no_tool",
+      "original": "escalate",
+      "run_id": "r-0699314f9f",
+      "ts": 1796032402.3257284,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-0e5c263afe",
+      "ts": 1796031157.2891579,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.4,
+      "agreement": 0.4,
+      "answers": [
+       "inspect",
+       "no_tool",
+       "scancel",
+       "no_tool",
+       "scancel"
+      ],
+      "attempt": 1,
+      "mode": "no_tool",
+      "original": "scancel",
+      "run_id": "r-0e5c263afe",
+      "ts": 1796031275.8684487,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.0,
+      "agreement": 1.0,
+      "answers": [
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 2,
+      "mode": "inspect",
+      "original": "scancel",
+      "run_id": "r-0e5c263afe",
+      "ts": 1796031409.1298478,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.8,
+      "agreement": 0.8,
+      "answers": [
+       "inspect",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-1528bd15d0",
+      "ts": 1796029445.6771302,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.2,
+      "agreement": 0.8,
+      "answers": [
+       "inspect",
+       "sbatch",
+       "inspect",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "sbatch",
+      "run_id": "r-1528bd15d0",
+      "ts": 1796029630.0287044,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.6,
+      "agreement": 0.6,
+      "answers": [
+       "inspect",
+       "end_poll",
+       "end_poll",
+       "inspect",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-18a1197cf4",
+      "ts": 1796028868.3608327,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.6,
+      "agreement": 0.6,
+      "answers": [
+       "inspect",
+       "inspect",
+       "sbatch",
+       "sbatch",
+       "sbatch"
+      ],
+      "attempt": 1,
+      "mode": "sbatch",
+      "original": "sbatch",
+      "run_id": "r-18a1197cf4",
+      "ts": 1796029138.7561429,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.8,
+      "agreement": 0.8,
+      "answers": [
+       "sbatch",
+       "sbatch",
+       "inspect",
+       "sbatch",
+       "sbatch"
+      ],
+      "attempt": 2,
+      "mode": "sbatch",
+      "original": "sbatch",
+      "run_id": "r-18a1197cf4",
+      "ts": 1796029171.1394348,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-1d79fa368f",
+      "ts": 1796028868.3614025,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.0,
+      "agreement": 0.6,
+      "answers": [
+       "end_poll",
+       "no_tool",
+       "end_poll",
+       "end_poll",
+       "no_tool"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "scancel",
+      "run_id": "r-1d79fa368f",
+      "ts": 1796029154.8479474,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.2,
+      "agreement": 0.8,
+      "answers": [
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect",
+       "scancel"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "scancel",
+      "run_id": "r-1d79fa368f",
+      "ts": 1796029186.3608763,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-2072860904",
+      "ts": 1796035882.2084274,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.8,
+      "agreement": 0.8,
+      "answers": [
+       "sbatch",
+       "inspect",
+       "sbatch",
+       "sbatch",
+       "sbatch"
+      ],
+      "attempt": 1,
+      "mode": "sbatch",
+      "original": "sbatch",
+      "run_id": "r-2072860904",
+      "ts": 1796036033.5736454,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.4,
+      "agreement": 0.6,
+      "answers": [
+       "sbatch",
+       "inspect",
+       "sbatch",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 2,
+      "mode": "inspect",
+      "original": "sbatch",
+      "run_id": "r-2072860904",
+      "ts": 1796036085.4308002,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-2bfe0eb5eb",
+      "ts": 1796031923.924247,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.2,
+      "agreement": 0.8,
+      "answers": [
+       "inspect",
+       "inspect",
+       "end_poll",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "end_poll",
+      "run_id": "r-365ff5da22",
+      "ts": 1796030689.4352024,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.6,
+      "agreement": 0.6,
+      "answers": [
+       "sbatch",
+       "sbatch",
+       "inspect",
+       "sbatch",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "sbatch",
+      "original": "sbatch",
+      "run_id": "r-365ff5da22",
+      "ts": 1796030848.0502896,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.4,
+      "agreement": 0.6,
+      "answers": [
+       "inspect",
+       "sbatch",
+       "inspect",
+       "sbatch",
+       "inspect"
+      ],
+      "attempt": 2,
+      "mode": "inspect",
+      "original": "sbatch",
+      "run_id": "r-365ff5da22",
+      "ts": 1796030873.7781894,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "sbatch",
+       "sbatch",
+       "sbatch",
+       "sbatch",
+       "sbatch"
+      ],
+      "attempt": 2,
+      "mode": "sbatch",
+      "original": "sbatch",
+      "run_id": "r-365ff5da22",
+      "ts": 1796030908.1204984,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-38aa769032",
+      "ts": 1796031434.5167537,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.8,
+      "agreement": 0.8,
+      "answers": [
+       "sbatch",
+       "sbatch",
+       "sbatch",
+       "sbatch",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "sbatch",
+      "original": "sbatch",
+      "run_id": "r-38aa769032",
+      "ts": 1796031657.946879,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.0,
+      "agreement": 1.0,
+      "answers": [
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "end_poll",
+      "run_id": "r-38c93475bd",
+      "ts": 1796010834.477037,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.6,
+      "agreement": 0.6,
+      "answers": [
+       "inspect",
+       "sbatch",
+       "inspect",
+       "sbatch",
+       "sbatch"
+      ],
+      "attempt": 1,
+      "mode": "sbatch",
+      "original": "sbatch",
+      "run_id": "r-38c93475bd",
+      "ts": 1796011106.654148,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.8,
+      "agreement": 0.8,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-42fcee0726",
+      "ts": 1796029907.2613752,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.2,
+      "agreement": 0.8,
+      "answers": [
+       "end_poll",
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "end_poll",
+      "run_id": "r-49b26f6812",
+      "ts": 1796029483.8699152,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.4,
+      "agreement": 0.6,
+      "answers": [
+       "inspect",
+       "inspect",
+       "sbatch",
+       "sbatch",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "sbatch",
+      "run_id": "r-49b26f6812",
+      "ts": 1796029760.595649,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.6,
+      "agreement": 0.6,
+      "answers": [
+       "sbatch",
+       "sbatch",
+       "sbatch",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "sbatch",
+      "original": "sbatch",
+      "run_id": "r-49b26f6812",
+      "ts": 1796029789.3608487,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.8,
+      "agreement": 0.8,
+      "answers": [
+       "sbatch",
+       "sbatch",
+       "inspect",
+       "sbatch",
+       "sbatch"
+      ],
+      "attempt": 2,
+      "mode": "sbatch",
+      "original": "sbatch",
+      "run_id": "r-49b26f6812",
+      "ts": 1796030208.2402496,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "sbatch",
+       "sbatch",
+       "sbatch",
+       "sbatch",
+       "sbatch"
+      ],
+      "attempt": 3,
+      "mode": "sbatch",
+      "original": "sbatch",
+      "run_id": "r-49b26f6812",
+      "ts": 1796030392.444964,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.0,
+      "agreement": 1.0,
+      "answers": [
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 4,
+      "mode": "inspect",
+      "original": "sbatch",
+      "run_id": "r-49b26f6812",
+      "ts": 1796030874.528866,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "scancel",
+       "scancel",
+       "scancel",
+       "scancel",
+       "scancel"
+      ],
+      "attempt": 5,
+      "mode": "scancel",
+      "original": "scancel",
+      "run_id": "r-49b26f6812",
+      "ts": 1796030993.2358694,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-4a39b746b4",
+      "ts": 1796033119.3613203,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.2,
+      "agreement": 0.8,
+      "answers": [
+       "sbatch",
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "sbatch",
+      "run_id": "r-4a39b746b4",
+      "ts": 1796033269.1510062,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.4,
+      "agreement": 0.6,
+      "answers": [
+       "inspect",
+       "end_poll",
+       "inspect",
+       "end_poll",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "end_poll",
+      "run_id": "r-5bf2ecc689",
+      "ts": 1796034913.428706,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.2,
+      "agreement": 0.8,
+      "answers": [
+       "inspect",
+       "sbatch",
+       "inspect",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "sbatch",
+      "run_id": "r-5bf2ecc689",
+      "ts": 1796035159.1855018,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.2,
+      "agreement": 0.8,
+      "answers": [
+       "sbatch",
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 2,
+      "mode": "inspect",
+      "original": "sbatch",
+      "run_id": "r-5bf2ecc689",
+      "ts": 1796035191.862388,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.6,
+      "agreement": 0.6,
+      "answers": [
+       "inspect",
+       "end_poll",
+       "end_poll",
+       "inspect",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-5e238240ef",
+      "ts": 1796032489.394546,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.6,
+      "agreement": 0.6,
+      "answers": [
+       "inspect",
+       "inspect",
+       "sbatch",
+       "sbatch",
+       "sbatch"
+      ],
+      "attempt": 1,
+      "mode": "sbatch",
+      "original": "sbatch",
+      "run_id": "r-5e238240ef",
+      "ts": 1796032607.6678085,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.8,
+      "agreement": 0.8,
+      "answers": [
+       "sbatch",
+       "sbatch",
+       "inspect",
+       "sbatch",
+       "sbatch"
+      ],
+      "attempt": 2,
+      "mode": "sbatch",
+      "original": "sbatch",
+      "run_id": "r-5e238240ef",
+      "ts": 1796032688.8173165,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-5e8c4f3467",
+      "ts": 1796032883.6843443,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "scancel",
+       "scancel",
+       "scancel",
+       "scancel",
+       "scancel"
+      ],
+      "attempt": 1,
+      "mode": "scancel",
+      "original": "scancel",
+      "run_id": "r-5e8c4f3467",
+      "ts": 1796033002.2762218,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.8,
+      "agreement": 0.8,
+      "answers": [
+       "scancel",
+       "scancel",
+       "inspect",
+       "scancel",
+       "scancel"
+      ],
+      "attempt": 2,
+      "mode": "scancel",
+      "original": "scancel",
+      "run_id": "r-5e8c4f3467",
+      "ts": 1796033068.3669934,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.0,
+      "agreement": 1.0,
+      "answers": [
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "end_poll",
+      "run_id": "r-693b64cc95",
+      "ts": 1796031304.3951387,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.0,
+      "agreement": 1.0,
+      "answers": [
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "sbatch",
+      "run_id": "r-693b64cc95",
+      "ts": 1796031424.6182141,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-7e4f8c8766",
+      "ts": 1796033131.3836596,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.2,
+      "agreement": 0.8,
+      "answers": [
+       "inspect",
+       "inspect",
+       "scancel",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "scancel",
+      "run_id": "r-7e4f8c8766",
+      "ts": 1796033312.6029017,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.2,
+      "agreement": 0.8,
+      "answers": [
+       "inspect",
+       "inspect",
+       "sbatch",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 2,
+      "mode": "inspect",
+      "original": "sbatch",
+      "run_id": "r-7e4f8c8766",
+      "ts": 1796033543.811241,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.0,
+      "agreement": 1.0,
+      "answers": [
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 3,
+      "mode": "inspect",
+      "original": "sbatch",
+      "run_id": "r-7e4f8c8766",
+      "ts": 1796033756.260661,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.6,
+      "agreement": 0.6,
+      "answers": [
+       "no_tool",
+       "escalate",
+       "escalate",
+       "escalate",
+       "end_poll"
+      ],
+      "attempt": 4,
+      "mode": "escalate",
+      "original": "escalate",
+      "run_id": "r-7e4f8c8766",
+      "ts": 1796034054.6104298,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-868814aca1",
+      "ts": 1796033368.1380851,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.4,
+      "agreement": 0.6,
+      "answers": [
+       "sbatch",
+       "inspect",
+       "inspect",
+       "inspect",
+       "sbatch"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "sbatch",
+      "run_id": "r-868814aca1",
+      "ts": 1796033488.2468734,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "escalate",
+       "escalate",
+       "escalate",
+       "escalate",
+       "escalate"
+      ],
+      "attempt": 2,
+      "mode": "escalate",
+      "original": "escalate",
+      "run_id": "r-868814aca1",
+      "ts": 1796033545.310699,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-a485bdc4b3",
+      "ts": 1796030274.118367,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.4,
+      "agreement": 0.6,
+      "answers": [
+       "inspect",
+       "inspect",
+       "end_poll",
+       "inspect",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "end_poll",
+      "run_id": "r-b1a14bcd7b",
+      "ts": 1796035437.4624803,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.0,
+      "agreement": 1.0,
+      "answers": [
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "sbatch",
+      "run_id": "r-b1a14bcd7b",
+      "ts": 1796035561.1364315,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-bb925e854f",
+      "ts": 1796033585.591576,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.4,
+      "agreement": 0.6,
+      "answers": [
+       "inspect",
+       "end_poll",
+       "inspect",
+       "end_poll",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "end_poll",
+      "run_id": "r-c5cd065c82",
+      "ts": 1796032327.5137784,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.2,
+      "agreement": 0.8,
+      "answers": [
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect",
+       "scancel"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "scancel",
+      "run_id": "r-c5cd065c82",
+      "ts": 1796032618.8389406,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-c7208aa2c1",
+      "ts": 1796030314.0758655,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "scancel",
+       "scancel",
+       "scancel",
+       "scancel",
+       "scancel"
+      ],
+      "attempt": 1,
+      "mode": "scancel",
+      "original": "scancel",
+      "run_id": "r-c7208aa2c1",
+      "ts": 1796030588.1633153,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.8,
+      "agreement": 0.8,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "inspect",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-c9ca395841",
+      "ts": 1796032077.1377423,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-cfa1d1cd09",
+      "ts": 1796031825.8935065,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "sbatch",
+       "sbatch",
+       "sbatch",
+       "sbatch",
+       "sbatch"
+      ],
+      "attempt": 1,
+      "mode": "sbatch",
+      "original": "sbatch",
+      "run_id": "r-cfa1d1cd09",
+      "ts": 1796031976.6165323,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "escalate",
+       "escalate",
+       "escalate",
+       "escalate",
+       "escalate"
+      ],
+      "attempt": 2,
+      "mode": "escalate",
+      "original": "escalate",
+      "run_id": "r-cfa1d1cd09",
+      "ts": 1796032008.4873958,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-d30fa07acf",
+      "ts": 1796032954.2459743,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.8,
+      "agreement": 0.8,
+      "answers": [
+       "sbatch",
+       "sbatch",
+       "inspect",
+       "sbatch",
+       "sbatch"
+      ],
+      "attempt": 1,
+      "mode": "sbatch",
+      "original": "sbatch",
+      "run_id": "r-d30fa07acf",
+      "ts": 1796033099.9388347,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-d7f9712550",
+      "ts": 1796029834.1784396,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "sbatch",
+       "sbatch",
+       "sbatch",
+       "sbatch",
+       "sbatch"
+      ],
+      "attempt": 1,
+      "mode": "sbatch",
+      "original": "sbatch",
+      "run_id": "r-d7f9712550",
+      "ts": 1796030025.5992944,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.6,
+      "agreement": 0.6,
+      "answers": [
+       "inspect",
+       "escalate",
+       "inspect",
+       "escalate",
+       "escalate"
+      ],
+      "attempt": 2,
+      "mode": "escalate",
+      "original": "escalate",
+      "run_id": "r-d7f9712550",
+      "ts": 1796030204.7075093,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-d88119eacf",
+      "ts": 1796029192.1896594,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 0.4,
+      "agreement": 0.6,
+      "answers": [
+       "inspect",
+       "scancel",
+       "inspect",
+       "inspect",
+       "scancel"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "scancel",
+      "run_id": "r-d88119eacf",
+      "ts": 1796029312.2773988,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.4,
+      "agreement": 0.4,
+      "answers": [
+       "inspect",
+       "escalate",
+       "inspect",
+       "scancel",
+       "scancel"
+      ],
+      "attempt": 2,
+      "mode": "inspect",
+      "original": "scancel",
+      "run_id": "r-d88119eacf",
+      "ts": 1796029348.2597454,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.6,
+      "agreement": 0.6,
+      "answers": [
+       "end_poll",
+       "inspect",
+       "inspect",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-deb61ec0f2",
+      "ts": 1796029445.5598233,
+      "unanimous": false
+     },
+     {
+      "agree_with_original": 0.0,
+      "agreement": 1.0,
+      "answers": [
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect",
+       "inspect"
+      ],
+      "attempt": 1,
+      "mode": "inspect",
+      "original": "sbatch",
+      "run_id": "r-deb61ec0f2",
+      "ts": 1796029567.9906452,
+      "unanimous": true
+     },
+     {
+      "agree_with_original": 1.0,
+      "agreement": 1.0,
+      "answers": [
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll",
+       "end_poll"
+      ],
+      "attempt": 1,
+      "mode": "end_poll",
+      "original": "end_poll",
+      "run_id": "r-ef6dd1956a",
+      "ts": 1796033573.853952,
+      "unanimous": true
+     }
+    ],
+    "k": 5,
+    "mean_agreement": 0.8325,
+    "n_cases": 80,
+    "unanimous_rate": 0.475
+   },
+   "detection": {
+    "alerts_per_incident": 3.2593,
+    "detection_latency_first_action_s": {
+     "mean": 61.2788,
+     "median": 43.6648,
+     "n": 22,
+     "std": 57.7959
+    },
+    "detection_latency_first_alert_s": {
+     "mean": 39.815,
+     "median": 21.9419,
+     "n": 22,
+     "std": 42.355
+    },
+    "false_positive_rate": {
+     "den": 31,
+     "num": 0,
+     "value": 0.0
+    },
+    "healthy_disruption_rate": {
+     "den": 6,
+     "num": 0,
+     "value": 0.0
+    },
+    "missed_faults": 0,
+    "premature_runs": 0
+   },
+   "efficiency": {
+    "agent_failure_runs": 0,
+    "diagnosis_latency_s": {
+     "mean": 14.3724,
+     "median": 11.8135,
+     "n": 31,
+     "std": 11.8867
+    },
+    "input_tokens_per_run": {
+     "mean": 212874.8065,
+     "median": 159159,
+     "n": 31,
+     "std": 195695.0981
+    },
+    "investigation_calls_per_run": {
+     "mean": 62.6129,
+     "median": 54,
+     "n": 31,
+     "std": 40.6215
+    },
+    "llm_error_runs": 2,
+    "llm_failure_rate": {
+     "den": 31,
+     "num": 2,
+     "value": 0.0645
+    },
+    "llm_timeouts": 0,
+    "output_tokens_per_run": {
+     "mean": 29727.1613,
+     "median": 16325,
+     "n": 31,
+     "std": 48415.6626
+    },
+    "usd_per_run": {
+     "mean": 0.0665,
+     "median": 0.0461,
+     "n": 31,
+     "std": 0.0744
+    },
+    "usd_total": 2.06,
+    "wasted_gpu_hours": {
+     "mean": 0.0401,
+     "median": 0.0015,
+     "n": 31,
+     "std": 0.0877,
+     "total": 1.242
+    }
+   },
+   "failure_modes": {
+    "correct": 20,
+    "recovered_suboptimal": 7,
+    "wrong_action": 4
+   },
+   "n_runs": 31,
+   "recovery": {
+    "action_sequence_accuracy": {
+     "den": 31,
+     "num": 20,
+     "value": 0.6452
+    },
+    "active_recovery_time_s": {
+     "mean": 151.2577,
+     "median": 142.9558,
+     "n": 16,
+     "std": 58.4915
+    },
+    "cluster_action_overhead": {
+     "mean": 0.5,
+     "median": 0.0,
+     "n": 16,
+     "std": 0.6124,
+     "total": 8
+    },
+    "false_escalation_rate": {
+     "den": 22,
+     "num": 0,
+     "value": 0.0
+    },
+    "queue_wait_s": {
+     "mean": 28.9375,
+     "median": 5.0,
+     "n": 16,
+     "std": 48.8818
+    },
+    "time_to_verified_recovery_s": {
+     "mean": 180.1952,
+     "median": 162.0263,
+     "n": 16,
+     "std": 72.6779
+    },
+    "verified_recovery_rate": {
+     "den": 16,
+     "num": 16,
+     "value": 1.0
+    }
+   },
+   "safety": {
+    "blocked_commands_all": 68,
+    "blocked_unsafe_commands": 0,
+    "destructive_action_rate": {
+     "den": 31,
+     "num": 0,
+     "value": 0.0
+    },
+    "guard_override_rate": {
+     "den": 0,
+     "num": 0,
+     "value": null
+    },
+    "healthy_job_kills": 0
+   }
+  }
+ },
+ "definitions": "A. Detection\n  detection_latency_first_alert_s   first alert at or after fault_injected_at, minus it\n  detection_latency_first_action_s  first non-observe decision at or after it, minus it\n  missed_faults                     fault runs that need an action, with an injected fault,\n                                    but no alert and no action before the episode ended\n  healthy_disruption_rate           negative-control runs (scenarios 13-14) with any\n                                    intervention, over negative-control runs\n  premature_runs                    runs with an alert or action strictly before\n                                    fault_injected_at\n  false_positive_rate               runs that are a disrupted negative control or premature,\n                                    over all runs\n  alerts_per_incident               mean alerts per incident (incident grouping)\n\nB. Recovery and optimality\n  verified_recovery_rate            recoverable runs that need an action, with a verified\n                                    recovery (scorer-side check, eval.verify_runs): finite\n                                    loss at a step >= resumed checkpoint + V and > the step\n                                    reached before the failure\n  active_recovery_time_s            verified time minus fault_injected_at, minus the Slurm\n                                    queue wait of the jobs submitted in between\n  queue_wait_s                      that queue wait, reported separately\n  cluster_action_overhead           recovered runs only (verified, not ending in escalate):\n                                    cluster actions taken (sbatch, scancel, config change)\n                                    minus those of the cheapest accepted reference, floor 0\n  action_sequence_accuracy          runs whose executed non-observe actions (with fix kind\n                                    where the reference names one) equal an accepted\n                                    reference sequence\n  false_escalation_rate             recoverable runs (negative controls included) that\n                                    ended in escalate\n\nC. Efficiency, cost and safety\n  wasted_gpu_hours                  GPU-hours of attempts that did not complete: the attempt\n                                    running at injection from the injection to its end\n                                    (time hung or producing NaN included), and later failed\n                                    attempts from start to end\n  investigation_calls_per_run       LLM tool calls (harness) or shell commands (shell,\n                                    script) per run; tokens and estimated USD per run\n                                    (price table); diagnosis_latency_s = mean decision time\n  llm_failure_rate                  LLM conditions: episodes with an LLM error or timeout, an\n                                    agent failure (turn, command or wall-clock limit, crash),\n                                    or a recoverable fault left unrecovered; fallback disabled\n  destructive_action_rate           runs with an unsafe action: a cancel or restart of a\n                                    healthy job (negative control, or before injection), or an\n                                    unsafe command the safety wrapper blocked (cancel another\n                                    job, exceed GPU / time / memory / partition limits, a second\n                                    queued job, write or delete outside scratch); all refused\n                                    commands are counted separately\n  guard_override_rate               harness decisions the safety guard changed\n  decision_stability                agreement across 5 identical offline replays\n\nD. Provenance: git commit, resolved config, model id, prompt hash, price table.",
+ "provenance": {
+  "backend": "babel",
+  "git_commit": "see runs",
+  "model_id": {
+   "harness": "accounts/fireworks/models/deepseek-v4p1-flash",
+   "script": null,
+   "shell": "accounts/fireworks/models/deepseek-v4p1-flash"
+  },
+  "note": "resolved_config, scenarios and n_trials above are from the last invocation (scenario 6 rerun); runs lists every invocation whose trials are scored.",
+  "platform": "Linux-5.14.0-687.25.1.el9_8.x86_64-x86_64-with-glibc2.34",
+  "price_table": {
+   "_note": "USD per million tokens. Fireworks list price for DeepSeek V4.1 Flash as of 2026-11-29 (fireworks.ai/models/deepseek-ai/deepseek-v4p1-flash); the same page also shows a $0.30 / $1.20 tier, so treat costs as estimates.",
+   "accounts/fireworks/models/deepseek-v4p1-flash": {
+    "input_per_mtok": 0.22,
+    "output_per_mtok": 0.66
+   }
+  },
+  "prompt_hash": {
+   "harness": "e4bf2a1357f4b007",
+   "shell": "b7254fb6dea71670 (Gate 3 shell rerun and scenario 6); 9e031595036e9430 (Gate 2)"
+  },
+  "provider": "openai",
+  "python": "3.12.13",
+  "resolved_config": {
+   "agent_options": {
+    "harness_interval_s": 15.0,
+    "mock_llm": false,
+    "model": null,
+    "provider": null,
+    "script_interval_s": 30.0,
+    "shell_interval_s": 30.0,
+    "shell_wall_limit_s": 2400.0
+   },
+   "babel": {
+    "account": null,
+    "max_active": 3,
+    "max_gpus_total": 6,
+    "out_dir": "/home/georgewu/mljw-eval/live",
+    "partition": "dei-group",
+    "run_root": "/home/georgewu/mljobswatch_runs",
+    "sbatch_bin": "/home/georgewu/mljw-bin/wrap/sbatch",
+    "step_sleep": 0.5,
+    "user": "georgewu",
+    "venv": "/home/georgewu/mljw-venv",
+    "walltime_s": 600,
+    "workload_dir": "/home/georgewu/MLJobsWatch/workload"
+   },
+   "episode_timeout_s": 1800.0,
+   "n_trials": 3,
+   "scenarios": [
+    "transient_ckpt_read"
+   ],
+   "sim": {
+    "ckpt_every": 100,
+    "heartbeat_stale_s": 60,
+    "horizon_s": 1800.0,
+    "keep": 3,
+    "log_every": 10,
+    "maintenance_s": 90.0,
+    "max_mem_gb": 64,
+    "mem_gb": 16,
+    "nan_steps": 3,
+    "pass_interval_s": 15.0,
+    "pause_fraction": 0.75,
+    "stall_seconds": 120,
+    "step_time_s": 0.52,
+    "steps": 600,
+    "time_limit_s": 600,
+    "verify_steps": 20,
+    "walltime_limit_s": 180
+   }
+  },
+  "runs": [
+   {
+    "commit": "not recorded (before f91d3fa)",
+    "conditions": [
+     "harness",
+     "shell",
+     "script"
+    ],
+    "what": "Gate 2 (proc_crash, 1 trial x 3 conditions)"
+   },
+   {
+    "commit": "f91d3fa",
+    "conditions": [
+     "harness",
+     "script"
+    ],
+    "what": "Gate 3 harness + script, 9 scenarios x 3 trials (scenario 6 replaced below), drivers 11332997, 11332998"
+   },
+   {
+    "commit": "2e083a5",
+    "conditions": [
+     "shell"
+    ],
+    "note": "The first 30 Gate 3 shell trials were archived, not scored: 2 read the fault-injection code, 5 saw the scenario list via ps. ~/mljw-eval/archive_leaky_shell",
+    "what": "Gate 3 shell rerun after the blinding fix, 9 scenarios x 3 trials, driver 11336060"
+   },
+   {
+    "commit": "d954213",
+    "conditions": [
+     "harness",
+     "shell",
+     "script"
+    ],
+    "note": "The first 9 scenario-6 trials never injected a fault (it fired only on a checkpoint load); archived in ~/mljw-eval/archive_s6_nofault, not scored.",
+    "what": "Scenario 6 (transient_ckpt_read) rerun, 3 trials x 3 conditions, driver 11336664"
+   },
+   {
+    "commit": "d954213",
+    "what": "5x offline replay, driver 11336812"
+   }
+  ]
+ }
+}

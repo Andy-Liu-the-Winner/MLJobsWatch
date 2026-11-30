@@ -35,7 +35,7 @@ from typing import Any, Callable, Optional, Sequence
 
 from ..state import atomic_write_text
 from .agents import EpisodeContext
-from .episode import (AgentOptions, TrialSpec, assemble, build_agent, load_or_make_plan, provenance, result_path,
+from .episode import (AgentOptions, TrialSpec, assemble, build_agent, load_or_make_plan, provenance, result_path, write_provenance,
                       truth_entry)
 from .matrix import SimParams
 from .scenarios import Scenario, select
@@ -464,8 +464,7 @@ def run_babel(cfg: BabelConfig, *, scenarios: Sequence[str], conditions: Sequenc
     prov = provenance(conditions, opts, params, "babel",
                       {"babel": asdict(cfg), "scenarios": [s.name for s in scs], "n_trials": n_trials,
                        "episode_timeout_s": episode_timeout_s})
-    os.makedirs(cfg.out_dir, exist_ok=True)
-    atomic_write_text(os.path.join(cfg.out_dir, "provenance.json"), json.dumps(prov, indent=1, sort_keys=True, default=str))
+    write_provenance(cfg.out_dir, prov)
     slots = Slots(cfg.max_active, cfg.max_gpus_total)
     lock = threading.Lock()
     stop_file = os.path.join(cfg.out_dir, "STOP")
