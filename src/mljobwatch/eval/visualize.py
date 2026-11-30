@@ -3,7 +3,7 @@
     python -m mljobwatch.eval visualize --out <eval dir>
 
 Writes to <out>/figures/: fig1_scorecard, fig2_speed, fig3_heatmap, fig4_cost_pareto,
-fig5_timeline, fig6_failure_stability, each as 300 dpi PNG (slides) and vector PDF and SVG
+fig5a-c (one simple timeline per example fault), fig6_failure_stability, each as 300 dpi PNG (slides) and vector PDF and SVG
 (LaTeX / Overleaf), and <out>/dashboard.html: one self-contained page with every figure,
 sortable summary tables and a per-trial trace inspector (timeline, Slurm jobs, LLM tool and
 shell calls, verdict).
@@ -26,8 +26,9 @@ from .scenarios import BY_NAME, SCENARIOS
 
 COLORS = {"harness": "#0072B2", "shell": "#E69F00", "script": "#009E73", "rules": "#CC79A7", "naive": "#999999",
           "llm": "#56B4E9"}
-LABELS = {"harness": "LLM + harness", "shell": "LLM, shell only", "script": "Rule script", "rules": "Rules (harness)",
+LABELS = {"harness": "LLM + Harness", "shell": "LLM w/o Harness", "script": "Fixed Rules", "rules": "Rules (harness)",
           "naive": "Naive", "llm": "LLM (fallback)"}
+SHORT_LABELS = {"harness": "LLM +\nHarness", "shell": "LLM w/o\nHarness", "script": "Fixed\nRules"}
 ORDER = ["harness", "shell", "script", "llm", "rules", "naive"]
 MODES = ["correct", "recovered_suboptimal", "detected_no_action", "missed", "unrecovered", "wrong_action",
          "false_escalation", "disrupted_healthy", "agent_failure"]
@@ -148,9 +149,6 @@ def _ink(hex_color: str, alpha: float) -> str:
     return "white" if 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.5 else "black"
 
 
-FIG2_LABELS = {"harness": "LLM + Harness", "shell": "LLM w/o Harness", "script": "Fixed Rules"}
-
-
 def fig2_speed(summary: dict, plt, fig_dir: str) -> list[str]:
     """Horizontal stacked bars, one row per condition: detection, diagnosis, restart and verify.
 
@@ -192,7 +190,7 @@ def fig2_speed(summary: dict, plt, fig_dir: str) -> list[str]:
         ax.text(r["m"] + r["ci"] + xmax * 0.025, i, f"{r['m']:.0f}s (±{r['ci']:.0f}s)   [+{r['q']:.0f}s queue]",
                 ha="left", va="center", fontsize=9)
     ax.set_yticks(range(len(rows)))
-    ax.set_yticklabels([f"{FIG2_LABELS.get(r['c'], LABELS.get(r['c'], r['c']))}\n(n={r['n']})" for r in rows],
+    ax.set_yticklabels([f"{LABELS.get(r['c'], r['c'])}\n(n={r['n']})" for r in rows],
                        fontsize=9.5)
     ax.set_ylim(len(rows) - 0.4, -0.6)
     ax.set_xlim(0, xmax)
@@ -269,7 +267,7 @@ def fig4_pareto(summary: dict, plt, fig_dir: str) -> list[str]:
     a.set_title("A  Wasted GPU-hours vs. recovery", loc="left", fontsize=9)
     a.legend(frameon=False, fontsize=6.5)
     b.set_xscale("log")
-    b.set_xlabel("agent tokens per run (log; rule script: shell commands)")
+    b.set_xlabel("agent tokens per run (log; Fixed Rules: shell commands)")
     b.set_ylabel("active recovery time (s)")
     b.set_title("B  Agent cost vs. recovery time", loc="left", fontsize=9)
     fig.suptitle("Fig. 4  Cost vs. performance (lower-left in A is worse; best is top-left)", x=0.01, ha="left",
@@ -289,71 +287,123 @@ def _timeline_data(out_dir: str, summary: dict) -> dict:
     return {"truth": truth, "acct": acct, "ver": ver}
 
 
-def fig5_timeline(out_dir: str, summary: dict, plt, fig_dir: str) -> list[str]:
+# Plain words for the example faults and for the right fix, used in the Fig. 5 titles.
+PLAIN_PROBLEM = {"rank_hang": "A training process froze",
+                 "corrupt_checkpoint": "The newest saved checkpoint is broken",
+                 "ddp_collective_mismatch": "A code bug makes the two GPUs wait for each other forever"}
+PLAIN_FIX = {"cancel_and_retry": "stop the frozen job and start it again", "retry": "start the job again",
+             "retry_with_change": "start the job again with a change", "escalate": "stop and ask a human"}
+PLAIN_CHANGE = {"previous_checkpoint": "start again from the older, good checkpoint",
+                "exclude_node": "start again on a different machine"}
+STORY_COLORS = {"broken": "#D55E00", "fixing": "#F0E442", "working": "#009E73"}
+
+
+def _story_row(f: dict, truth: dict, jobs: list[dict]) -> Optional[dict]:
+    """Times in seconds after the fault: first action, fixed (verified), last activity."""
+    jobs = sorted(jobs, key=lambda j: j.get("submit") or 0)
+    inj = truth.get("fault_injected_at")
+    from_start = inj is None
+    if from_start:  # a bug in the code from launch (no injection time): the clock starts with the first job
+        if f.get("negative_control") or not jobs:
+            return None
+        inj = jobs[0].get("start") or jobs[0].get("submit")
+        if inj is None:
+            return None
+    ends = [(j.get("end") or j.get("start") or j.get("submit") or inj) - inj for j in jobs]
+    last = max(ends + [0.0])
+    later = [j["submit"] - inj for j in jobs if (j.get("submit") or 0) > inj]
+    act = f.get("latency_first_action")
+    if act is None and later:  # no recorded action time: the first resubmission is the first action
+        act = later[0]
+    fixed = f.get("time_to_recovery") if f.get("verified") and not f.get("escalated") else None
+    restarts = len(later)
+    return {"act": act, "fixed": fixed, "last": last, "restarts": restarts, "escalated": bool(f.get("escalated")),
+            "from_start": from_start}
+
+
+def fig5_stories(out_dir: str, summary: dict, plt, fig_dir: str) -> list[str]:
+    """Fig. 5a-c: one small picture per example fault, one row per condition.
+
+    Time 0 is the moment the fault was injected. Each row has at most three colours: red while
+    nothing has been done, yellow while the condition is restarting things, green once training
+    is confirmed healthy again. The text at the end of the row says how it ended.
+    """
+    from matplotlib.patches import Patch
+
     conds = _conds(summary)
     td = _timeline_data(out_dir, summary)
     shows = [s for s in SHOWCASE if any(s in summary["by_scenario"][c] for c in conds)]
     if not shows:
-        shows = [s.name for s in SCENARIOS if any(s.name in summary["by_scenario"][c] for c in conds)][:3]
-    fig, axes = plt.subplots(len(shows), 1, figsize=(7.2, 1.0 + 1.05 * len(shows) * max(1, len(conds)) / 3 * 1.4),
-                             squeeze=False)
-    end_col = {"COMPLETED": "#009E73", "FAILED": "#D55E00", "CANCELLED": "#999999", "TIMEOUT": "#E69F00",
-               "NODE_FAIL": "#882255", "OUT_OF_MEMORY": "#CC79A7", "PREEMPTED": "#F0E442"}
-    for si, s in enumerate(shows):
-        ax = axes[si][0]
-        for ci, c in enumerate(conds):
-            runs = [f for f in summary["runs"][c] if f["scenario"] == s]
-            if not runs:
-                continue
-            f = runs[0]
-            rid = f["run_id"]
-            t0 = td["truth"][rid].get("fault_injected_at")
-            jobs = sorted(td["acct"].get(rid, []), key=lambda j: j["submit"] or 0)
-            base = jobs[0]["submit"] if jobs else 0
-            t0r = (t0 - base) if t0 else None
-            for j in jobs:
-                sb, st, en = j["submit"] - base, (j["start"] or j["submit"]) - base, ((j["end"] or j["start"] or j["submit"]) - base)
-                ax.barh(ci, st - sb, left=sb, height=0.5, color="#dddddd", edgecolor="none")
-                ax.barh(ci, max(1, en - st), left=st, height=0.5, color=end_col.get(j["state"], "#777"), alpha=0.85,
-                        edgecolor=COLORS.get(c), linewidth=1.2)
-            if t0r is not None:
-                ax.plot([t0r], [ci], marker="v", color="black", ms=6, zorder=5)
-                if f["latency_first_alert"] is not None:
-                    ax.plot([t0r + f["latency_first_alert"]], [ci - 0.32], marker="o", color=COLORS.get(c), ms=4)
-                if f["latency_first_action"] is not None:
-                    ax.plot([t0r + f["latency_first_action"]], [ci - 0.32], marker="s", color=COLORS.get(c), ms=4)
-            v = td["ver"].get(rid) or {}
-            if v.get("verified_at"):
-                ax.plot([v["verified_at"] - base], [ci], marker="*", color="gold", ms=9, mec="black", zorder=6)
-            if f["escalated"]:
-                last = max(((j["end"] or j["start"] or j["submit"]) - base for j in jobs), default=0)
-                ax.text(last + 5, ci, "escalated", va="center", fontsize=6)
-        ax.set_yticks(range(len(conds)))
-        ax.set_yticklabels([LABELS.get(c, c) for c in conds], fontsize=7)
-        ax.invert_yaxis()
-        ax.set_title(f"{BY_NAME[s].number}. {s}", loc="left", fontsize=8)
-        ax.set_xlabel("seconds since the first submission" if si == len(shows) - 1 else "")
-    from matplotlib.lines import Line2D
-    from matplotlib.patches import Patch
+        shows = [s.name for s in SCENARIOS if not s.negative_control and
+                 any(s.name in summary["by_scenario"][c] for c in conds)][:3]
+    out: list[str] = []
+    for letter, sname in zip("abcd", shows):
+        sc = BY_NAME[sname]
+        rows = []
+        for c in conds:
+            runs = [f for f in summary["runs"][c] if f["scenario"] == sname]
+            if runs:
+                r = _story_row(runs[0], td["truth"][runs[0]["run_id"]], td["acct"].get(runs[0]["run_id"], []))
+                if r:
+                    rows.append((c, r))
+        if not rows:
+            continue
+        ref = sc.references[0] if sc.references else ()
+        right = " then ".join(PLAIN_CHANGE.get(fx, PLAIN_FIX.get(a, a)) if fx else PLAIN_FIX.get(a, a)
+                              for a, fx in ref) or "do nothing"
+        xmax = max(r["last"] for _, r in rows) * 1.5 or 1.0
 
-    handles = [Line2D([], [], marker="v", ls="", color="black", label="fault injected"),
-               Line2D([], [], marker="o", ls="", color="#555", label="first alert"),
-               Line2D([], [], marker="s", ls="", color="#555", label="first action"),
-               Line2D([], [], marker="*", ls="", color="gold", mec="black", ms=9, label="verified recovery"),
-               Patch(color="#dddddd", label="queued")] + \
-        [Patch(color=v, label=k.lower()) for k, v in end_col.items() if k in ("COMPLETED", "FAILED", "CANCELLED", "TIMEOUT")]
-    fig.legend(handles=handles, loc="lower center", ncol=5, frameon=False, fontsize=6.5, bbox_to_anchor=(0.5, -0.06))
-    fig.suptitle("Fig. 5  Episode timelines on showcase faults (one trial each; bars = Slurm jobs)", x=0.01,
-                 ha="left", fontsize=10)
-    fig.tight_layout()
-    out = _save(fig, fig_dir, "fig5_timeline")
-    plt.close(fig)
+        fig, ax = plt.subplots(figsize=(9.5, 1.6 + 0.75 * len(rows)))
+        H = 1.6 + 0.75 * len(rows)
+        fig.subplots_adjust(left=0.15, right=0.98, top=1 - 1.05 / H, bottom=0.62 / H)
+        for i, (c, r) in enumerate(rows):
+            stop_red = r["act"] if r["act"] is not None else r["last"]
+            stop_yellow = r["fixed"] if r["fixed"] is not None else r["last"]
+            ax.barh(i, stop_red, color=STORY_COLORS["broken"], height=0.55)
+            if r["act"] is not None:
+                ax.barh(i, max(0.0, stop_yellow - stop_red), left=stop_red, color=STORY_COLORS["fixing"], height=0.55)
+            end_x = stop_yellow
+            if r["fixed"] is not None:
+                ax.barh(i, max(0.0, r["last"] - r["fixed"]), left=r["fixed"], color=STORY_COLORS["working"],
+                        height=0.55)
+                end_x = max(r["last"], r["fixed"])
+                msg, col = f"Fixed after {r['fixed']:.0f} s", "#006b4f"
+            elif r["escalated"]:
+                msg, col = f"Gave up and asked a human after {r['last']:.0f} s", "#333333"
+            else:
+                msg, col = "Never fixed", "#a33d00"
+            k = r["restarts"]
+            msg += f"  ({k} restart{'s' if k != 1 else ''})"
+            ax.text(end_x + xmax * 0.015, i, msg, va="center", ha="left", fontsize=10, color=col)
+        ax.set_yticks(range(len(rows)))
+        ax.set_yticklabels([LABELS.get(c, c) for c, _ in rows], fontsize=10)
+        ax.set_ylim(len(rows) - 0.5, -0.5)
+        ax.set_xlim(0, xmax)
+        ax.set_xlabel("seconds after the problem started", fontsize=9.5)
+        keys = [("broken", "broken, nothing done yet", True),
+                ("fixing", "trying to fix it", any(r["act"] is not None for _, r in rows)),
+                ("working", "working again", any(r["fixed"] is not None for _, r in rows))]
+        ax.legend(handles=[Patch(color=STORY_COLORS[k], label=t) for k, t, used in keys if used],
+                  loc="lower center", bbox_to_anchor=(0.5, 1.02), ncol=3, frameon=False, fontsize=9.5)
+        fig.suptitle(f"Fig. 5{letter}  Problem: {PLAIN_PROBLEM.get(sname, sc.description)}",
+                     x=0.01, ha="left", y=0.98, fontsize=12, fontweight="bold")
+        fig.text(0.01, 0.98 - 0.32 / H, f"The right move: {right}.", ha="left", va="top",
+                 fontsize=10.5)
+        clock = ("time 0 = the first job started, since the bug is there from launch"
+                 if any(r["from_start"] for _, r in rows) else "time 0 = the moment the problem was caused")
+        fig.text(0.99, 0.01, f"One example run per method (scenario {sc.number}, {sname}); {clock}.", ha="right",
+                 va="bottom", fontsize=8, color="#666666")
+        out += _save(fig, fig_dir, f"fig5{letter}_{sname}")
+        plt.close(fig)
     return out
 
 
 def fig6_failure_stability(summary: dict, plt, fig_dir: str) -> list[str]:
+    from matplotlib.patches import Patch
+
     conds = _conds(summary)
-    fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 3.0), gridspec_kw={"width_ratios": [1.6, 1]})
+    fig, (a, b) = plt.subplots(1, 2, figsize=(11.0, 4.6), gridspec_kw={"width_ratios": [1.5, 1]})
+    fig.subplots_adjust(top=0.78, bottom=0.34, left=0.12, right=0.98, wspace=0.28)
     for i, c in enumerate(conds):
         fm = summary["conditions"][c]["failure_modes"]
         n = sum(fm.values()) or 1
@@ -364,41 +414,53 @@ def fig6_failure_stability(summary: dict, plt, fig_dir: str) -> list[str]:
                 a.barh(i, v, left=left, color=MODE_COLORS[m], label=m.replace("_", " ") if m not in
                        {h.get_label() for h in a.patches} else None, height=0.6)
                 if v > 0.06:
-                    a.text(left + v / 2, i, f"{fm[m]}", ha="center", va="center", fontsize=6,
+                    a.text(left + v / 2, i, f"{fm[m]}", ha="center", va="center", fontsize=8,
                            color="white" if m in ("agent_failure", "disrupted_healthy", "wrong_action") else "black")
                 left += v
     a.set_yticks(range(len(conds)))
-    a.set_yticklabels([LABELS.get(c, c) for c in conds])
+    a.set_yticklabels([LABELS.get(c, c) for c in conds], fontsize=9)
     a.invert_yaxis()
     a.set_xlim(0, 1)
-    a.set_xlabel("share of runs")
+    a.set_xlabel("share of runs (numbers in the bars: run counts)")
     hs, ls = a.get_legend_handles_labels()
     seen = {}
     for h, l in zip(hs, ls):
         seen.setdefault(l, h)
-    a.legend(seen.values(), seen.keys(), frameon=False, fontsize=6, loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=3)
-    a.set_title("A  Failure modes", loc="left", fontsize=9)
-    xs, ys, us = [], [], []
-    for c in conds:
-        st = summary["conditions"][c].get("decision_stability") or {}
-        xs.append(c)
-        ys.append(st.get("mean_agreement") if st.get("mean_agreement") is not None else float("nan"))
-        us.append(st.get("unanimous_rate") if st.get("unanimous_rate") is not None else float("nan"))
-    idx = range(len(xs))
-    b.bar([i - 0.18 for i in idx], ys, 0.36, color=[COLORS.get(c) for c in xs], label="mean agreement")
-    b.bar([i + 0.18 for i in idx], us, 0.36, color=[COLORS.get(c) for c in xs], alpha=0.45, hatch="..",
-          label="all 5 identical")
+    a.legend(seen.values(), seen.keys(), frameon=False, fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.2),
+             ncol=3)
+    a.set_title("A  Failure modes", loc="left", fontsize=10, pad=34)
+
+    # B: each saved decision is asked again 5 times with the same input.
+    xs = list(conds)
+    w = 0.36
     for i, c in enumerate(xs):
         st = summary["conditions"][c].get("decision_stability") or {}
-        b.text(i, 1.03, f"n={st.get('n_cases', 0)}" + (" (det.)" if st.get("deterministic") else ""), ha="center",
-               fontsize=6)
-    b.set_xticks(list(idx))
-    b.set_xticklabels([LABELS.get(c, c) for c in xs], fontsize=7)
-    b.set_ylim(0, 1.12)
-    b.legend(frameon=False, fontsize=6, loc="lower left")
-    b.set_title("B  Decision stability (5 offline replays)", loc="left", fontsize=9)
-    fig.suptitle("Fig. 6  Failure modes and replay stability", x=0.01, ha="left", fontsize=10)
-    fig.tight_layout()
+        col = COLORS.get(c, "#777777")
+        for dx, key, kw in ((-w / 2, "mean_agreement", {"color": col}),
+                            (w / 2, "unanimous_rate", {"facecolor": "white", "edgecolor": col, "hatch": "///"})):
+            v = st.get(key)
+            if v is None:
+                continue
+            b.bar(i + dx, v, w * 0.95, linewidth=1.0, **kw)
+            b.text(i + dx, v + 0.02, f"{v:.2f}", ha="center", va="bottom", fontsize=8)
+    b.set_xticks(range(len(xs)))
+    names = []
+    for c in xs:
+        st = summary["conditions"][c].get("decision_stability") or {}
+        sub = "not replayed:\nfixed code" if st.get("deterministic") else f"{st.get('n_cases', 0)} decisions"
+        names.append(f"{SHORT_LABELS.get(c, LABELS.get(c, c))}\n({sub})")
+    b.set_xticklabels(names, fontsize=8.5)
+    b.set_ylim(0, 1.15)
+    b.set_yticks([0, 0.25, 0.5, 0.75, 1.0])
+    b.set_ylabel("share")
+    b.legend(handles=[Patch(facecolor="#555555", label="answers that match the most common one"),
+                      Patch(facecolor="white", edgecolor="#555555", hatch="///", label="decisions where all 5 match")],
+             loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=1, frameon=False, fontsize=8)
+    b.set_title("B  Decision stability", loc="left", fontsize=10, pad=34)
+    b.annotate("Each saved decision was asked again 5 times with the same input.\n"
+               "n decisions = how many saved decisions were replayed.",
+               xy=(0.5, -0.40), xycoords="axes fraction", ha="center", va="top", fontsize=8, color="#444444")
+    fig.suptitle("Fig. 6  Failure modes and decision stability", x=0.01, ha="left", y=0.99, fontsize=11)
     out = _save(fig, fig_dir, "fig6_failure_stability")
     plt.close(fig)
     return out
@@ -578,7 +640,7 @@ def render_all(out_dir: str, fig_dir: Optional[str] = None, summary: Optional[di
     out += fig2_speed(summary, plt, fig_dir)
     out += fig3_heatmap(summary, plt, fig_dir)
     out += fig4_pareto(summary, plt, fig_dir)
-    out += fig5_timeline(out_dir, summary, plt, fig_dir)
+    out += fig5_stories(out_dir, summary, plt, fig_dir)
     out += fig6_failure_stability(summary, plt, fig_dir)
     figs = {}
     for p in out:

@@ -302,9 +302,10 @@ def test_visualize(tmp_path):
               n_trials=1, opts=AgentOptions(mock_llm=True), progress=lambda m: None)
     paths = render_all(out)
     names = {os.path.basename(p) for p in paths}
-    for i, n in enumerate(["scorecard", "speed", "heatmap", "cost_pareto", "timeline", "failure_stability"], 1):
+    for n in ["fig1_scorecard", "fig2_speed", "fig3_heatmap", "fig4_cost_pareto", "fig5a_rank_hang",
+              "fig6_failure_stability"]:
         for ext in ("png", "pdf", "svg"):
-            assert f"fig{i}_{n}.{ext}" in names
+            assert f"{n}.{ext}" in names
     page = open(os.path.join(out, "dashboard.html")).read()
     assert "data:image/png;base64" in page and "trace inspector" in page.lower()
 
