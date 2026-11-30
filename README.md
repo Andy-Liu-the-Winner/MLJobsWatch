@@ -233,6 +233,33 @@ Tests:
 
 The slow suite and `tests/workload` need an interpreter with PyTorch (`MLJW_TORCH_PYTHON`, see `workload/README.md`) and skip otherwise.
 
+## Benchmark: harness vs. shell-only LLM vs. rule script
+
+`implementation_detail.md` specifies the experiment. It compares three conditions on 14 scenarios:
+
+| Condition | What it is |
+|---|---|
+| `harness` | The full monitor with the LLM policy. The LLM runs with **no fallback**: a timeout, a malformed or ungrounded answer, or an API error becomes an explicit `observe` marked `llm_failure`, never the rules' answer. |
+| `shell` | The same LLM as a ReAct agent on a 30 s polling loop, with only shell commands (`squeue`, `sacct`, `tail`, `srun --overlap nvidia-smi`, `sbatch`, `scancel`, ...). A cluster-safety wrapper (`eval/shell/safety.py`) checks every command first. There is also a turn limit, a command limit and a wall-clock limit. |
+| `script` | A fixed rule script: Slurm state, known error signatures in the logs, a 300 s stall timeout. |
+
+The scenarios (`eval/scenarios.py`) are: (A) process crash, OOM, preemption; (B) hang, corrupt checkpoint, transient checkpoint read error, persistent NaN, one-off NaN, DDP worker loss, DDP collective mismatch, faulty node, deterministic code bug; (C) slow checkpoint save and evaluation pause, which are healthy runs that must not be touched. Recovery is checked on the scorer side from the run's files and the `sacct` accounting, the same way for every condition (`eval/verify_runs.py`).
+
+```bash
+# Tier 2: simulated cluster, 14 scenarios x 5 trials x 3 conditions (resumable; --mock-llm for a smoke run)
+python -m mljobwatch.eval suite       --out ev --trials 5 --workers 12 --provider openai --model <model>
+python -m mljobwatch.eval stability   --out ev --k 5 --provider openai --model <model>   # 5x offline replay
+python -m mljobwatch.eval score-suite --out ev --prices src/mljobwatch/eval/prices.json  # summary.json, report.md
+python -m mljobwatch.eval visualize   --out ev    # figures/ (PNG 300 dpi, PDF, SVG) and dashboard.html
+
+# Tier 1: live on Babel (Slurm). Preflight first; then selected test cases, at most 3 active at once
+python -m mljobwatch.eval babel-preflight --out live --run-root ~/mljobswatch_runs --workload-dir ~/MLJobsWatch/workload --venv ~/mljw-venv
+python -m mljobwatch.eval babel-run       --out live --run-root ~/mljobswatch_runs --workload-dir ~/MLJobsWatch/workload --venv ~/mljw-venv \
+       --scenarios rank_hang,corrupt_checkpoint --trials 3 --max-active 3 --sbatch-bin ~/mljw-bin/wrap/sbatch
+```
+
+On Babel, user processes on login nodes end when the SSH session ends, and `tmux` sessions go with them. So run these commands inside a CPU-only Slurm job on the GPU partition (`dei-group` accepts CPU-only jobs). That job should unset its own `SLURM_*` variables, so that the jobs it submits do not inherit them. Each live trial requests 1 GPU (2 for DDP) and a 10-minute wall-time cap. It records every job id it spawns and cancels them all in a `finally` block. Each finished trial is saved to `results/` before the next one starts.
+
 ## Status
 
 Early (version 0.1.0). Covered by unit tests and end-to-end tests against a local fake Slurm. Run live on an NCSA Delta GPU partition for single-GPU faults (crash, exception, transient checkpoint load error, corrupt checkpoint, one-off NaN, persistent NaN, bad node, hang) with the rules policy.
