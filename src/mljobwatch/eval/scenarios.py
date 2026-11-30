@@ -5,13 +5,12 @@ injected rank. It also gives the list of accepted reference sequences of cluster
 A reference sequence lists only non-observe actions, in order. Each item is
 (action, fix_kind); fix_kind is None when the reference names no fix.
 
-Two references differ from the spec text on purpose, and the reason is the same for both.
-In the checkpoint scenarios (5 and 6) the injected fault first kills the running job, and
-that crash looks the same as scenario 1. The load error is only visible after the first
-resubmission. So every correct sequence starts with that unavoidable `retry`, and the
-spec's sequences follow it:
-  5  spec [RC prev] or [R, RC prev]   ->  here [R, RC prev] or [R, R, RC prev]
-  6  spec [R]                         ->  here [R, R]
+One reference differs from the spec text on purpose. In scenario 6 the injected fault first
+kills the running job, which looks the same as scenario 1; the read error is only visible
+after the first resubmission, and a second plain retry then succeeds. So the sequence is
+  6  spec [R]  ->  here [R, R]
+Scenario 5 keeps the spec's references, [RC prev] or [R, RC prev]: a monitor that checks
+whether the newest checkpoint loads can switch at the first failure.
 Scenario 11 also accepts [R, RC exclude]: the first failure on a faulty node looks like a
 plain crash until it repeats on the same host. Scenario 12 accepts escalation after 0, 1 or
 2 retries ("retry (within budget), escalate"; the default budget is 2).
@@ -63,8 +62,7 @@ SCENARIOS: tuple[Scenario, ...] = (
     Scenario(4, "rank_hang", "B", "hang", 1, 0, AFTER, (((CR, None),),), True,
              description="Hang (SIGSTOP / blocked rank; logs freeze while GPUs spin)"),
     Scenario(5, "corrupt_checkpoint", "B", "corrupt_checkpoint", 1, 0, AFTER,
-             (((R, None), (RC, "previous_checkpoint")),
-              ((R, None), (R, None), (RC, "previous_checkpoint"))), True,
+             (((RC, "previous_checkpoint"),), ((R, None), (RC, "previous_checkpoint"))), True,
              description="Corrupted latest checkpoint (load error on resume)"),
     Scenario(6, "transient_ckpt_read", "B", "transient_load_error", 1, 0, AFTER,
              (((R, None), (R, None)),), True,

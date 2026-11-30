@@ -243,14 +243,14 @@ class SimExecutor:
     def _bash(self, cmd: str, stdin: Optional[str] = None) -> tuple[int, str]:
         try:
             p = subprocess.run(["bash", "--noprofile", "--norc", "-c", cmd], cwd=self.scratch, env=clean_env(),
-                               input=stdin, capture_output=True, text=True, timeout=20)
+                               input=stdin, capture_output=True, text=True, timeout=40)
             return p.returncode, p.stdout + p.stderr
         except subprocess.TimeoutExpired:
-            return 124, "command timed out after 20 s"
+            return 124, "command timed out after 40 s"
 
     # ------------------------------------------------------------------ run
     EMULATED = {"squeue", "sacct", "sinfo", "scontrol", "sstat", "sprio", "scancel", "srun", "date", "nvidia-smi",
-                "ps", "py-spy", "pgrep", "top", "hostname"}
+                "ps", "py-spy", "pgrep", "top", "hostname", "sleep"}
 
     def run(self, parsed: Parsed, cmd: str) -> tuple[int, str]:
         items = parsed.items
@@ -303,6 +303,14 @@ class SimExecutor:
         args = c.argv[1:]
         if name == "date":
             return self._date(args)
+        if name == "sleep":  # simulated time passes, so the agent sees what happens meanwhile
+            try:
+                secs = min(30.0, float(args[0]))
+            except (IndexError, ValueError):
+                return 1, "sleep: missing operand\n"
+            self.c.advance(self.c.now + secs)
+            self.sync_mtimes()
+            return 0, ""
         if name == "hostname":
             return 0, "login1\n"
         if name in ("nvidia-smi", "py-spy"):

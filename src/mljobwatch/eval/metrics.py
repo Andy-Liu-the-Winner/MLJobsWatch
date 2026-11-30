@@ -194,7 +194,7 @@ def run_facts(rid: str, truth: dict, records: list[dict], jobs: list[dict], ver:
                    or "timeout" in str(m.get("llm_failure") or "").lower())
     model = next((m.get("model") for m in metas if m.get("model")), None)
     usd = None
-    if prices and model and model in prices:
+    if prices and model and isinstance(prices.get(model), dict):
         p = prices[model]
         usd = tin / 1e6 * float(p.get("input_per_mtok", 0)) + tout / 1e6 * float(p.get("output_per_mtok", 0))
     agent = trial.get("agent") or {}

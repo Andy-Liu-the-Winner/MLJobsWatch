@@ -41,7 +41,7 @@ from .matrix import SimParams
 from .scenarios import Scenario, select
 from .verify_runs import job_log_facts, verify_run
 
-LIVE_PARAMS = SimParams(steps=600, step_time_s=0.22, log_every=10, ckpt_every=100, keep=3, mem_gb=16, max_mem_gb=64,
+LIVE_PARAMS = SimParams(steps=600, step_time_s=0.52, log_every=10, ckpt_every=100, keep=3, mem_gb=16, max_mem_gb=64,
                         time_limit_s=600, stall_seconds=120, heartbeat_stale_s=60, verify_steps=20, nan_steps=3,
                         pass_interval_s=15.0, horizon_s=1800.0)
 
@@ -57,7 +57,7 @@ class BabelConfig:
     max_active: int = 3
     max_gpus_total: int = 6
     walltime_s: int = 600
-    step_sleep: float = 0.2
+    step_sleep: float = 0.5  # 600 steps take about 5 minutes: 3 minutes of runway after the fault
     user: str = field(default_factory=lambda: os.environ.get("USER", "user"))
     sbatch_bin: str = "sbatch"
 

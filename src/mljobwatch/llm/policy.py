@@ -196,7 +196,7 @@ class LLMPolicy:
             raise _Fallback("malformed:payload")
         action, fix, diag = _parse(payload)
         valid = tuple(c for c in diag.citations if _grounded(c, inp, tools.read_ranges))
-        if not valid:
+        if not valid and not (self.no_fallback and action is Action.OBSERVE):
             raise _Fallback("no_valid_citations")
         diag = dataclasses.replace(diag, citations=valid)
         return Decision(action=action, diagnosis=diag, policy_name=self.name, fix=fix, rule="", meta={})
@@ -210,6 +210,8 @@ class LLMPolicy:
             _, _, diag = _parse(payload)
         except _Fallback as f:
             return f"malformed ({f})"
+        if payload.get("action") == Action.OBSERVE.value:
+            return None  # doing nothing needs no evidence
         if not any(_grounded(c, inp, tools.read_ranges) for c in diag.citations):
             return "none of the citations points at a line you were shown"
         return None

@@ -330,7 +330,7 @@ class ShellAgent:
 
     policy_name = "shell"
 
-    def __init__(self, ctx: EpisodeContext, client: Any, interval_s: float = 30.0, max_cmds_per_poll: int = 8,
+    def __init__(self, ctx: EpisodeContext, client: Any, interval_s: float = 30.0, max_cmds_per_poll: int = 10,
                  max_commands: int = 200, max_llm_turns: int = 300, wall_limit_s: float = 2400.0,
                  call_timeout_s: float = 90.0):
         self.ctx = ctx
@@ -403,10 +403,8 @@ class ShellAgent:
             if self.n_turns >= self.max_llm_turns:
                 self.failure = "turn_limit"
                 break
-            tools = SHELL_TOOLS if (cmds_this_poll < self.max_cmds_per_poll and self.n_commands < self.max_commands) \
-                else SHELL_TOOLS[1:]
             try:
-                resp = self.client.complete(self.system, messages, tools, timeout_s=self.call_timeout_s)
+                resp = self.client.complete(self.system, messages, SHELL_TOOLS, timeout_s=self.call_timeout_s)
             except Exception as e:  # API error or timeout: this poll fails, no fallback
                 error = f"api_error:{type(e).__name__}"
                 break
@@ -427,7 +425,8 @@ class ShellAgent:
                 if c.name == "run_command":
                     cmd = str(args.get("command") or "").strip()
                     if cmds_this_poll >= self.max_cmds_per_poll or self.n_commands >= self.max_commands:
-                        content = "command limit reached for this poll; call end_poll"
+                        content = ("command limit reached for this poll: call end_poll now (or escalate if the "
+                                   "run cannot recover by restarting)")
                         turn["calls"].append({"name": c.name, "command": cmd, "skipped": True})
                     else:
                         r = self.ctx.shell.run(cmd)

@@ -45,7 +45,9 @@ from .verify_runs import job_log_facts, verify_run
 T0 = 1_800_000_000.0
 CONDITIONS = ("harness", "shell", "script")
 LEGACY = ("rules", "naive", "llm")
-SUITE_PARAMS = SimParams(time_limit_s=900, horizon_s=2700.0)
+# 600 steps (10 min of training) leave 350 steps after the fault at step 250, so a failure
+# that keeps the job running (hang, NaN) is still running when a monitor decides.
+SUITE_PARAMS = SimParams(steps=600, time_limit_s=900, horizon_s=2700.0)
 
 
 @dataclass(frozen=True)
