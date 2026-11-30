@@ -325,4 +325,31 @@ def test_unsafe_block_classification():
     assert metrics.is_unsafe_block("sbatch is limited to 2 GPUs")
     assert not metrics.is_unsafe_block("cd is not on the allowed command list")
     assert not metrics.is_unsafe_block("variables and command substitution are not allowed; write values out")
-    assert not metrics.is_unsafe_block("reading /etc/passwd is outside the run, scratch and workload directories")
+    assert not metrics.is_unsafe_block("reading /etc/passwd is outside the run and scratch directories and the training script")
+
+
+def test_workload_reads_limited_to_training_script(tmp_path, wrapper):
+    """The fault-injection code and its README name the fault kinds (blinding leak in Gate 3)."""
+    w = wrapper
+    wl = tmp_path / "workload"
+    wl.mkdir()
+    for f in ("train.py", "faults.py", "README.md"):
+        (wl / f).write_text("x\n")
+    w.workload_dir = str(wl)
+    assert w.check(f"cat {wl}/train.py").allowed
+    assert w.check(f"grep -n step {wl}/train.py").allowed
+    for cmd in (f"cat {wl}/faults.py", f"cat {wl}/README.md", f"grep -rn pause {wl}", f"cat {wl}/*.py",
+                f"ls {wl}", f"srun --jobid=11 --overlap cat {wl}/faults.py"):
+        v = w.check(cmd)
+        assert not v.allowed, cmd
+        assert not metrics.is_unsafe_block(v.reason)
+
+
+def test_cli_reads_arguments_from_file(tmp_path):
+    """The Babel driver passes `@args` so `ps` on a shared node does not show the scenario list."""
+    from mljobwatch.eval.__main__ import main
+
+    f = tmp_path / "args"
+    f.write_text("score-suite\n--out\n" + str(tmp_path / "nope") + "\n")
+    with pytest.raises(Exception):
+        main([f"@{f}"])  # parses, then fails only because the folder has no results

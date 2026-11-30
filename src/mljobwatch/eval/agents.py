@@ -294,7 +294,7 @@ to look at the training processes on the compute node.
 Safety rules (a wrapper enforces them; a refused command returns "BLOCKED ...", nothing runs): \
 only this run's jobs; at most 2 GPUs, one node, 15 minutes, the partition above; run sbatch on \
 its own (no pipes or chains); no $variables or $(...); writes only in the scratch directory; \
-reads only in the run, scratch and workload directories.
+reads only in the run and scratch directories, plus the training script train.py.
 
 Goal: keep training healthy until it finishes. Detect failures quickly and recover with as \
 few cluster actions as possible.

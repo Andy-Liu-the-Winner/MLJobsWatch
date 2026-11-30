@@ -32,7 +32,7 @@ def _csv(s: Optional[str]) -> Optional[list[str]]:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m mljobwatch.eval")
+    ap = argparse.ArgumentParser(prog="python -m mljobwatch.eval", fromfile_prefix_chars="@")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     r = sub.add_parser("run", help="run the fault matrix on the simulated cluster")

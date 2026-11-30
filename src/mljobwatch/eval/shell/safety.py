@@ -16,9 +16,11 @@ Rules:
   - srun: only `srun --jobid=<own job> --overlap [...] <read-only command>`.
   - Writes and deletes (rm, mv, cp, mkdir, touch, tee, `>`, `>>`): only inside the trial
     scratch directory.
-  - Reads: only paths inside the run directory, the scratch directory, the workload
-    directory, the launcher file, /proc and /dev/null. This also keeps the scorer-only
-    ground truth out of reach.
+  - Reads: only paths inside the run directory and the scratch directory, the launcher
+    file, /proc and /dev/null, and in the workload directory only the files named in
+    `workload_files` (the training script). The rest of the workload directory holds the
+    fault-injection code and its README, which name the fault kinds, so it stays out of
+    reach like the scorer-only ground truth.
 """
 
 from __future__ import annotations
@@ -275,6 +277,7 @@ class SafetyWrapper:
     max_mem_gb: float = 64.0
     allowed_env: tuple[str, ...] = ("RESUME_FROM", "BATCH_SIZE")
     extra_read_roots: tuple[str, ...] = ()
+    workload_files: tuple[str, ...] = ("train.py",)
     own_jobs: set[str] = field(default_factory=set)
     active_jobs: Callable[[], Sequence[str]] = lambda: ()
     blocked: list[dict] = field(default_factory=list)  # every refused command, with the reason
@@ -296,8 +299,6 @@ class SafetyWrapper:
     # ------------------------------------------------------------------ paths
     def _roots_read(self) -> list[str]:
         roots = [self.run_dir, self.scratch_dir, "/proc", "/dev/null", "/dev/stdin", "/dev/stdout", "/dev/stderr"]
-        if self.workload_dir:
-            roots.append(self.workload_dir)
         roots.extend(self.extra_read_roots)
         return [os.path.realpath(r) for r in roots]
 
@@ -321,8 +322,11 @@ class SafetyWrapper:
         rp = self._resolve(p)
         if rp == os.path.realpath(self.launcher):
             return
+        if self.workload_dir and rp in {os.path.realpath(os.path.join(self.workload_dir, f))
+                                        for f in self.workload_files}:
+            return
         if not self._under(rp, self._roots_read()):
-            raise Blocked(f"reading {p} is outside the run, scratch and workload directories")
+            raise Blocked(f"reading {p} is outside the run and scratch directories and the training script")
 
     def _check_write(self, p: str) -> None:
         if p in ("/dev/null", "/dev/stdout", "/dev/stderr"):
