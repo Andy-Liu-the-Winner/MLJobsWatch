@@ -1,0 +1,10 @@
+{
+ "agreement_with_original": 1.0,
+ "cases": [],
+ "deterministic": true,
+ "k": 5,
+ "mean_agreement": 1.0,
+ "n_cases": 0,
+ "note": "deterministic code: identical inputs give identical actions",
+ "unanimous_rate": 1.0
+}
