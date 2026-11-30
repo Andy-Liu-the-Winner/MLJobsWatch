@@ -44,3 +44,35 @@ class MockLLMClient:
                 "citations": cites}
         return LLMResponse(tool_calls=(ToolCall("m2", "submit_decision", args),), input_tokens=tokens_in,
                            output_tokens=40, model=self.model, stop_reason="tool_use")
+
+
+_JOB = re.compile(r"job (\d+): (?:submitted|you submitted)")
+_LAUNCHER = re.compile(r"`sbatch (\S+)`")
+
+
+class MockShellClient:
+    """Deterministic stand-in for the shell agent (Condition 2) in smoke tests: checks the
+    newest job with squeue; resubmits once it has left the queue without finishing."""
+
+    model = "mock-shell"
+
+    def complete(self, system: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]],
+                 timeout_s: Optional[float] = None) -> LLMResponse:
+        prompt = str(messages[0].get("content", ""))
+        jobs = _JOB.findall(prompt)
+        job = jobs[-1] if jobs else ""
+        launcher = (_LAUNCHER.search(system) or [None, ""])[1] if _LAUNCHER.search(system) else ""
+        tin = (len(system) + sum(len(str(m)) for m in messages)) // 4
+        tool_msgs = [m for m in messages if m.get("role") == "tool"]
+        names = {t["name"] for t in tools}
+        if not tool_msgs and "run_command" in names:
+            return LLMResponse(tool_calls=(ToolCall("s1", "run_command", {"command": f"sacct -X -n -P -j {job} -o State"}),),
+                               input_tokens=tin, output_tokens=10, model=self.model)
+        last = str(tool_msgs[-1]["results"][0]["content"]) if tool_msgs else ""
+        if len(tool_msgs) == 1 and "run_command" in names and re.search(r"FAILED|TIMEOUT|PREEMPTED|NODE_FAIL|OUT_OF_MEMORY", last):
+            return LLMResponse(tool_calls=(ToolCall("s2", "run_command", {"command": f"sbatch {launcher}"}),),
+                               input_tokens=tin, output_tokens=10, model=self.model)
+        status = "recovering" if len(tool_msgs) > 1 else "healthy"
+        return LLMResponse(tool_calls=(ToolCall("s3", "end_poll", {"status": status, "summary": f"mock: {last[:40]}",
+                                                                    "notes": ""}),),
+                           input_tokens=tin, output_tokens=10, model=self.model)

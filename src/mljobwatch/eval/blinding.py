@@ -27,7 +27,12 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Optional
 
-from .catalog import label_tokens
+from .catalog import label_tokens as _catalog_labels
+from .scenarios import label_tokens as _scenario_labels
+
+
+def label_tokens() -> set[str]:
+    return _catalog_labels() | _scenario_labels()
 
 TRUTH_FIELDS = ("fault_type", "fault_injected_at", "injected_at", "expected_action", "expected_actions",
                 "expected_fix", "expected_fixes", "culprit_rank", "culprit_node", "negative_control",
@@ -81,7 +86,9 @@ class _Scan:
 
 
 def validate(out_dir: str, truth: Optional[dict] = None, extra_tokens: Iterable[str] = (),
-             raise_on_leak: bool = True, conditions: Optional[Iterable[str]] = None) -> dict:
+             raise_on_leak: bool = True, conditions: Optional[Iterable[str]] = None,
+             extra_dirs: Iterable[str] = ()) -> dict:
+    """extra_dirs: more directories the monitor or agents can see (live run roots)."""
     labels = label_tokens()
     cell_ids = {getattr(t, "cell", None) or (t.get("cell") if isinstance(t, dict) else None)
                 for t in (truth or {}).values()}
@@ -95,10 +102,10 @@ def validate(out_dir: str, truth: Optional[dict] = None, extra_tokens: Iterable[
 
     if conditions is None:
         conditions = [d for d in sorted(os.listdir(out_dir))
-                      if any(os.path.isdir(os.path.join(out_dir, d, x)) for x in ("state", "runs", "runs.d"))]
+                      if any(os.path.isdir(os.path.join(out_dir, d, x)) for x in ("state", "runs", "runs.d", "scratch"))]
     for cond in conditions:
         base = os.path.join(out_dir, cond)
-        for sub in ("runs", "runs.d", "state"):
+        for sub in ("runs", "runs.d", "state", "scratch"):
             root = os.path.join(base, sub)
             for dirpath, dirnames, filenames in os.walk(root):
                 rel_dir = os.path.relpath(dirpath, out_dir)
@@ -107,6 +114,15 @@ def validate(out_dir: str, truth: Optional[dict] = None, extra_tokens: Iterable[
                 for name in filenames:
                     _scan_file(scan, os.path.join(dirpath, name), os.path.relpath(os.path.join(dirpath, name), out_dir),
                                literal)
+    for root in extra_dirs:
+        for dirpath, dirnames, filenames in os.walk(root):
+            for name in dirnames + filenames:
+                scan.hit(f"path {dirpath}/{name}", name, True)
+            for name in filenames:
+                p = os.path.join(dirpath, name)
+                if name.endswith((".pt", ".out")) and not name.startswith("slurm-"):
+                    continue  # binary checkpoints
+                _scan_file(scan, p, p, literal)
     acct = os.path.join(scorer_dir, "accounting.jsonl")
     if os.path.exists(acct):
         with open(acct) as f:

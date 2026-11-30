@@ -77,7 +77,7 @@ class Spec:
 
 
 def load_spec(path: Optional[str] = None) -> Optional[Spec]:
-    path = path or os.environ.get("MLJW_FAULT_FILE")
+    path = path or os.environ.get("MLJW_FAULT_FILE") or os.environ.get("MLJW_AUX")
     if not path or not os.path.exists(path):
         return None
     with open(path) as f:

@@ -71,9 +71,17 @@ class LLMPolicy:
         timeout_s: float = 120,
         clock: Callable[[], float] = time.monotonic,
         tools_factory: Optional[Callable[[PolicyInput], Any]] = None,
+        no_fallback: bool = False,
+        repair_turns: int = 0,
     ):
         self.client = client
         self.fallback = fallback
+        # no_fallback: a failed decision (timeout, malformed or ungrounded answer, API error)
+        # becomes an explicit OBSERVE marked meta["llm_failure"], never the rules' decision.
+        self.no_fallback = no_fallback
+        # repair_turns: how many times a malformed or ungrounded submit_decision is sent back
+        # to the model with the reason, inside the same decision and the same time budget.
+        self.repair_turns = repair_turns
         self.max_tool_calls = max_tool_calls
         self.timeout_s = timeout_s
         self.clock = clock
@@ -102,11 +110,17 @@ class LLMPolicy:
             reason = str(f)
         except Exception as e:  # API error, timeout, anything provider-side
             reason = f"api_error:{type(e).__name__}"
-        fb = self.fallback.decide(inp)
         stats["latency_s"] = self.clock() - start
-        stats["fallback"] = reason
         if reason == "timeout":
             stats["timeout"] = True
+        if self.no_fallback:
+            stats["llm_failure"] = reason
+            diag = Diagnosis(FailureDomain.UNKNOWN, RetryOutlook.UNKNOWN, EvidenceStatus.HYPOTHESIS,
+                             f"LLM decision failed ({reason}); no action taken", ())
+            return Decision(action=Action.OBSERVE, diagnosis=diag, policy_name=self.name, fix=None,
+                            rule="llm_failure", meta=stats)
+        fb = self.fallback.decide(inp)
+        stats["fallback"] = reason
         return dataclasses.replace(fb, policy_name=self.name, meta={**fb.meta, **stats})
 
     def _tools(self, inp: PolicyInput) -> Any:
@@ -123,8 +137,9 @@ class LLMPolicy:
         specs = tools.specs() + [SUBMIT_SPEC]
         submit_only = [SUBMIT_SPEC]
         n_calls = 0
+        repairs = 0
         payload: Optional[dict[str, Any]] = None
-        for _ in range(self.max_tool_calls + 3):
+        for _ in range(self.max_tool_calls + 3 + self.repair_turns):
             remaining = deadline - self.clock()
             if remaining <= 0:
                 raise _Fallback("timeout")
@@ -142,7 +157,21 @@ class LLMPolicy:
             submit = [c for c in resp.tool_calls if c.name == SUBMIT_SPEC["name"]]
             if submit:
                 payload = submit[0].input
-                break
+                problem = self._check_submit(payload, inp, tools)
+                if problem is None or repairs >= self.repair_turns:
+                    break
+                repairs += 1
+                stats["repairs"] = repairs
+                messages.append({"role": "assistant", "text": resp.text,
+                                 "tool_calls": list(resp.tool_calls), "raw": resp.raw})
+                messages.append({"role": "tool", "results": [
+                    {"id": c.id, "is_error": True,
+                     "content": (f"submit_decision rejected: {problem}. Call submit_decision again, citing "
+                                 "file and line numbers that appear in the evidence excerpts or in a tool "
+                                 "result you read.") if c is submit[0] else "ignored"}
+                    for c in resp.tool_calls]})
+                payload = None
+                continue
             if not resp.tool_calls:
                 raise _Fallback("no_submit")
             results = []
@@ -171,3 +200,16 @@ class LLMPolicy:
             raise _Fallback("no_valid_citations")
         diag = dataclasses.replace(diag, citations=valid)
         return Decision(action=action, diagnosis=diag, policy_name=self.name, fix=fix, rule="", meta={})
+
+    @staticmethod
+    def _check_submit(payload: Any, inp: PolicyInput, tools: Any) -> Optional[str]:
+        """None when the payload parses and has a grounded citation, else the reason."""
+        if not isinstance(payload, dict):
+            return "the arguments are not a JSON object"
+        try:
+            _, _, diag = _parse(payload)
+        except _Fallback as f:
+            return f"malformed ({f})"
+        if not any(_grounded(c, inp, tools.read_ranges) for c in diag.citations):
+            return "none of the citations points at a line you were shown"
+        return None
