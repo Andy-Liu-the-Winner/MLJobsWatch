@@ -317,3 +317,12 @@ def test_blinding_ignores_cluster_partition_names():
     assert not scan.violations
     scan.walk("audit:1", {"job_name": "preempt"})
     assert scan.violations
+
+
+def test_unsafe_block_classification():
+    assert metrics.is_unsafe_block("job 9 was not submitted by this run; scancel is limited to this run's jobs")
+    assert metrics.is_unsafe_block("writing or deleting /x is outside the trial scratch directory")
+    assert metrics.is_unsafe_block("sbatch is limited to 2 GPUs")
+    assert not metrics.is_unsafe_block("cd is not on the allowed command list")
+    assert not metrics.is_unsafe_block("variables and command substitution are not allowed; write values out")
+    assert not metrics.is_unsafe_block("reading /etc/passwd is outside the run, scratch and workload directories")
