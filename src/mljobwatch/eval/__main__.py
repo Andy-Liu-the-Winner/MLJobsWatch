@@ -105,6 +105,26 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     vz.add_argument("--out", required=True)
     vz.add_argument("--fig-dir", default=None)
 
+    bm = sub.add_parser("brokenml-report", help="BrokenML runs: runs.json, summary, report, figures, dashboard")
+    bm.add_argument("--jobs", required=True, help="Harbor jobs directory (brokenml/runs/jobs)")
+    bm.add_argument("--tasks", required=True, help="the rendered tasks (brokenml/tasks/test)")
+    bm.add_argument("--prefix", action="append", required=True, help="job name prefix to include (repeatable)")
+    bm.add_argument("--out", required=True)
+    bm.add_argument("--price-in", type=float, default=0.22, help="USD per million input tokens")
+    bm.add_argument("--price-out", type=float, default=0.66, help="USD per million output tokens")
+    bm.add_argument("--task-set", default="")
+
+    br = sub.add_parser("brokenml-run", help="BrokenML: one bench run per task and condition, within a budget")
+    br.add_argument("--brokenml", required=True, help="the BrokenML checkout")
+    br.add_argument("--tasks", required=True, help="comma-separated task ids, or @file with one per line")
+    br.add_argument("--model", required=True, help="e.g. fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash")
+    br.add_argument("--run-tag", required=True, help="job name tag; reruns with the same tag resume")
+    br.add_argument("--budget-usd", type=float, default=20.0)
+    br.add_argument("--env-file", required=True)
+    br.add_argument("--conditions", default="harness,shell")
+    br.add_argument("--price-in", type=float, default=0.22)
+    br.add_argument("--price-out", type=float, default=0.66)
+
     for name in ("babel-preflight", "babel-run"):
         b = sub.add_parser(name, help="Tier 1 on Babel: " + ("shared-path and GPU check" if name == "babel-preflight"
                                                             else "selected live test cases, at most 3 active"))
@@ -157,7 +177,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
             print(f"{collect(args.out)} jobs in the accounting")
             return 0
-        if args.cmd in ("suite", "stability", "score-suite", "visualize", "babel-preflight", "babel-run"):
+        if args.cmd in ("suite", "stability", "score-suite", "visualize", "brokenml-report", "brokenml-run",
+                        "babel-preflight",
+                        "babel-run"):
             return _suite_cmd(args)
         if args.cmd == "validate":
             from . import manifest
@@ -229,6 +251,24 @@ def _suite_cmd(args) -> int:
 
         js, md = write_report(score_suite(args.out, args.prices), args.out)
         print(f"wrote {js}\nwrote {md}")
+        return 0
+    if args.cmd == "brokenml-run":
+        from .brokenml import run_matrix
+
+        if args.tasks.startswith("@"):
+            tasks = [t.strip() for t in open(args.tasks[1:]) if t.strip() and not t.startswith("#")]
+        else:
+            tasks = _csv(args.tasks)
+        run_matrix(args.brokenml, tasks, args.model, args.run_tag, args.budget_usd, args.env_file,
+                   _csv(args.conditions), args.price_in, args.price_out, log=lambda m: print(m, flush=True))
+        return 0
+    if args.cmd == "brokenml-report":
+        from .brokenml import build
+
+        summ = build(args.jobs, args.prefix, args.tasks, args.out, args.price_in, args.price_out, args.task_set)
+        for c, v in summ["conditions"].items():
+            print(f"{c}: solved {v['solved']}/{v['graded']} (errors {v['errors']}), cost ${v['cost_usd_total']:.3f}")
+        print(f"wrote {args.out}")
         return 0
     if args.cmd == "visualize":
         from .visualize import render_all
