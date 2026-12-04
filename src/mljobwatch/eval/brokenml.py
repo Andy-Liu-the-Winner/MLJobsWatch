@@ -263,7 +263,7 @@ def fig2_task_grid(rows, summary, plt, d):
             st = r["status"] if r else None
             ax.add_patch(plt.Rectangle((j, i), 0.92, 0.85, color=colors[st]))
             if r and st == "failed" and r["first_failed_check"]:
-                ax.text(j + 0.46, i + 0.45, r["first_failed_check"][:22], ha="center", va="center", fontsize=5,
+                ax.text(j + 0.46, i + 0.45, r["first_failed_check"][:34], ha="center", va="center", fontsize=5,
                         color="white")
     ax.set_xlim(0, len(conds))
     ax.set_ylim(len(tasks), 0)
