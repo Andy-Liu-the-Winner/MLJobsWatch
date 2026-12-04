@@ -1,0 +1,18 @@
+# BrokenML lite subset (tasks/test/lite.txt, 20 tasks) without its 3 llama.cpp serving tasks: the 17 Slurm training tasks
+bad-token-ids
+checkpoint-every-step
+consolidated-copy-oom
+degraded-node
+failed-dependency
+fsdp-spans-slow-link
+gres-from-gpu-template
+latest-half-written
+outlives-time-limit
+prefetch-thread-dies
+rank0-eval-desync
+realmemory-drain
+renamed-parameter
+scratch-is-tmpfs
+tokenizer-remap-shard
+unshifted-labels
+wrong-nic-one-node

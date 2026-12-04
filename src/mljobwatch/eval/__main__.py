@@ -116,7 +116,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     br = sub.add_parser("brokenml-run", help="BrokenML: one bench run per task and condition, within a budget")
     br.add_argument("--brokenml", required=True, help="the BrokenML checkout")
-    br.add_argument("--tasks", required=True, help="comma-separated task ids, or @file with one per line")
+    br.add_argument("--tasks", required=True, help="comma-separated task ids, or a file with one per line")
     br.add_argument("--model", required=True, help="e.g. fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash")
     br.add_argument("--run-tag", required=True, help="job name tag; reruns with the same tag resume")
     br.add_argument("--budget-usd", type=float, default=20.0)
@@ -255,8 +255,8 @@ def _suite_cmd(args) -> int:
     if args.cmd == "brokenml-run":
         from .brokenml import run_matrix
 
-        if args.tasks.startswith("@"):
-            tasks = [t.strip() for t in open(args.tasks[1:]) if t.strip() and not t.startswith("#")]
+        if os.path.isfile(args.tasks):
+            tasks = [t.strip() for t in open(args.tasks) if t.strip() and not t.startswith("#")]
         else:
             tasks = _csv(args.tasks)
         run_matrix(args.brokenml, tasks, args.model, args.run_tag, args.budget_usd, args.env_file,
