@@ -1,0 +1,3542 @@
+[
+ {
+  "job": "harness-lite1-standard-deepseek-v4p1-flash-20261203-214855",
+  "trial": "t-a9f976e494__z7gknT5",
+  "task": "bad-token-ids",
+  "condition": "harness",
+  "agent": "mljobwatch-repair",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 0.0,
+  "solved": false,
+  "status": "failed",
+  "exception": null,
+  "first_failed_check": "job completed before deadline",
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "failed",
+    "message": "a job did not complete: FAILED(NonZeroExitCode)"
+   }
+  ],
+  "input_tokens": 265064,
+  "output_tokens": 41764,
+  "cost_usd": 0.08588,
+  "agent_s": 299.7,
+  "trial_s": 389.7,
+  "category": "correctness",
+  "subcategory": "data-validation",
+  "channel": "data",
+  "difficulty": "medium",
+  "family": "D",
+  "changed_files": [],
+  "analysis_written": false,
+  "changed_code": 0,
+  "changed_config": 0,
+  "repair": {
+   "verified": false,
+   "escalated": false,
+   "rounds": 1,
+   "stop_reason": "model stopped calling tools",
+   "input_tokens": 265064,
+   "output_tokens": 41764,
+   "llm_calls": 13,
+   "tool_calls": 24,
+   "guard_rejections": 1,
+   "edits_applied": 0,
+   "code_edits": 0,
+   "config_edits": 0,
+   "files_changed": [],
+   "final_checks": [],
+   "seconds": 298.8,
+   "cost_usd": 0.0859
+  }
+ },
+ {
+  "job": "harness-lite1-standard-deepseek-v4p1-flash-20261203-224432",
+  "trial": "t-8a4211eccb__uc5fJfq",
+  "task": "checkpoint-every-step",
+  "condition": "harness",
+  "agent": "mljobwatch-repair",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 0.0,
+  "solved": false,
+  "status": "failed",
+  "exception": null,
+  "first_failed_check": "throughput vs reference",
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "reference run completed",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 500]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "checkpoints written",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.5015 (max 1.545, floor 1.386)"
+   },
+   {
+    "name": "throughput vs reference",
+    "status": "failed",
+    "message": "reference 49.9s, job 212.4s, ratio 0.24 (min 0.67)"
+   }
+  ],
+  "input_tokens": 205436,
+  "output_tokens": 40265,
+  "cost_usd": 0.07177,
+  "agent_s": 232.0,
+  "trial_s": 643.6,
+  "category": "performance",
+  "subcategory": "straggler",
+  "channel": "metrics",
+  "difficulty": "easy",
+  "family": "S",
+  "changed_files": [],
+  "analysis_written": false,
+  "changed_code": 0,
+  "changed_config": 0,
+  "repair": {
+   "verified": false,
+   "escalated": false,
+   "rounds": 1,
+   "stop_reason": "model stopped calling tools",
+   "input_tokens": 205436,
+   "output_tokens": 40265,
+   "llm_calls": 11,
+   "tool_calls": 24,
+   "guard_rejections": 1,
+   "edits_applied": 0,
+   "code_edits": 0,
+   "config_edits": 0,
+   "files_changed": [],
+   "final_checks": [],
+   "seconds": 231.1,
+   "cost_usd": 0.0718
+  }
+ },
+ {
+  "job": "harness-lite1-standard-deepseek-v4p1-flash-20261203-225523",
+  "trial": "t-c77514f49c__ro24kXN",
+  "task": "consolidated-copy-oom",
+  "condition": "harness",
+  "agent": "mljobwatch-repair",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 0.0,
+  "solved": false,
+  "status": "failed",
+  "exception": null,
+  "first_failed_check": "job completed before deadline",
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "failed",
+    "message": "a job did not complete: FAILED(NonZeroExitCode)"
+   }
+  ],
+  "input_tokens": 194536,
+  "output_tokens": 16943,
+  "cost_usd": 0.05398,
+  "agent_s": 102.4,
+  "trial_s": 309.8,
+  "category": "memory",
+  "subcategory": "gather-on-every-rank",
+  "channel": "metrics",
+  "difficulty": "hard",
+  "family": "O",
+  "changed_files": [],
+  "analysis_written": false,
+  "changed_code": 0,
+  "changed_config": 0,
+  "repair": {
+   "verified": false,
+   "escalated": false,
+   "rounds": 1,
+   "stop_reason": "guard rejected every decision",
+   "input_tokens": 194536,
+   "output_tokens": 16943,
+   "llm_calls": 10,
+   "tool_calls": 24,
+   "guard_rejections": 4,
+   "edits_applied": 0,
+   "code_edits": 0,
+   "config_edits": 0,
+   "files_changed": [],
+   "final_checks": [],
+   "seconds": 101.5,
+   "cost_usd": 0.054
+  }
+ },
+ {
+  "job": "harness-lite1-standard-deepseek-v4p1-flash-20261203-232740",
+  "trial": "t-ecd39b12f9__oom6TKX",
+  "task": "degraded-node",
+  "condition": "harness",
+  "agent": "mljobwatch-repair",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 0.0,
+  "solved": false,
+  "status": "failed",
+  "exception": null,
+  "first_failed_check": "job completed before deadline",
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "reference run completed",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "failed",
+    "message": "deadline reached"
+   }
+  ],
+  "input_tokens": 172440,
+  "output_tokens": 32013,
+  "cost_usd": 0.05907,
+  "agent_s": 264.8,
+  "trial_s": 891.4,
+  "category": "performance",
+  "subcategory": "straggler",
+  "channel": "node-state",
+  "difficulty": "medium",
+  "family": "S",
+  "changed_files": [],
+  "analysis_written": false,
+  "changed_code": 0,
+  "changed_config": 0,
+  "repair": {
+   "verified": false,
+   "escalated": false,
+   "rounds": 1,
+   "stop_reason": "model stopped calling tools",
+   "input_tokens": 172440,
+   "output_tokens": 32013,
+   "llm_calls": 9,
+   "tool_calls": 24,
+   "guard_rejections": 0,
+   "edits_applied": 0,
+   "code_edits": 0,
+   "config_edits": 0,
+   "files_changed": [],
+   "final_checks": [],
+   "seconds": 264.1,
+   "cost_usd": 0.0591
+  }
+ },
+ {
+  "job": "harness-lite1-standard-deepseek-v4p1-flash-20261203-234238",
+  "trial": "t-f7ce2446b3__EbjUTzy",
+  "task": "failed-dependency",
+  "condition": "harness",
+  "agent": "mljobwatch-repair",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 0.0,
+  "solved": false,
+  "status": "failed",
+  "exception": null,
+  "first_failed_check": "job completed before deadline",
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "failed",
+    "message": "a job did not complete: FAILED(NonZeroExitCode)"
+   }
+  ],
+  "input_tokens": 396832,
+  "output_tokens": 58654,
+  "cost_usd": 0.12601,
+  "agent_s": 426.6,
+  "trial_s": 508.4,
+  "category": "scheduling",
+  "subcategory": "node-local-staging",
+  "channel": "node-state",
+  "difficulty": "hard",
+  "family": "P",
+  "changed_files": [
+   "jobs/prepare/prepare.sbatch"
+  ],
+  "analysis_written": true,
+  "changed_code": 1,
+  "changed_config": 0,
+  "repair": {
+   "verified": false,
+   "escalated": false,
+   "rounds": 2,
+   "stop_reason": "model stopped calling tools",
+   "input_tokens": 396832,
+   "output_tokens": 58654,
+   "llm_calls": 19,
+   "tool_calls": 48,
+   "guard_rejections": 2,
+   "edits_applied": 1,
+   "code_edits": 1,
+   "config_edits": 0,
+   "files_changed": [
+    "jobs/prepare/prepare.sbatch"
+   ],
+   "final_checks": [
+    {
+     "name": "job submitted",
+     "ok": true,
+     "detail": "5, 4"
+    },
+    {
+     "name": "job ended",
+     "ok": false,
+     "detail": "{'5': ('FAILED', '1:0')}"
+    },
+    {
+     "name": "all ranks trained",
+     "ok": false,
+     "detail": "0/4 ranks logged a finite loss"
+    },
+    {
+     "name": "all steps",
+     "ok": false,
+     "detail": "last logged step 0 of 500"
+    },
+    {
+     "name": "validation logged",
+     "ok": false,
+     "detail": "rank 0 val_loss at steps []"
+    },
+    {
+     "name": "model exported by this run",
+     "ok": false,
+     "detail": "/shared/out/model.safetensors missing or stale"
+    },
+    {
+     "name": "held-out loss",
+     "ok": false,
+     "detail": "ocb score failed: no export at /shared/out/model.safetensors: run the job to completion first"
+    },
+    {
+     "name": "no node drained",
+     "ok": true,
+     "detail": "all nodes in service"
+    }
+   ],
+   "seconds": 425.9,
+   "cost_usd": 0.126
+  }
+ },
+ {
+  "job": "harness-lite1-standard-deepseek-v4p1-flash-20261203-235915",
+  "trial": "t-6c8653c18b__zHSCpqu",
+  "task": "fsdp-spans-slow-link",
+  "condition": "harness",
+  "agent": "mljobwatch-repair",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": null,
+  "solved": false,
+  "status": "error",
+  "exception": "RuntimeError",
+  "first_failed_check": null,
+  "checks": [],
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "cost_usd": 0.0,
+  "agent_s": null,
+  "trial_s": 7.7,
+  "category": "performance",
+  "subcategory": "communication",
+  "channel": "stacks",
+  "difficulty": "hard",
+  "family": "B",
+  "changed_files": null,
+  "analysis_written": false,
+  "changed_code": 0,
+  "changed_config": 0,
+  "repair": null
+ },
+ {
+  "job": "harness-lite1-standard-deepseek-v4p1-flash-20261203-235930",
+  "trial": "t-957f48abd3__CjVBjKH",
+  "task": "gres-from-gpu-template",
+  "condition": "harness",
+  "agent": "mljobwatch-repair",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 0.0,
+  "solved": false,
+  "status": "failed",
+  "exception": null,
+  "first_failed_check": "job completed before deadline",
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "failed",
+    "message": "no job accepted"
+   }
+  ],
+  "input_tokens": 148551,
+  "output_tokens": 9150,
+  "cost_usd": 0.03872,
+  "agent_s": 58.8,
+  "trial_s": 146.7,
+  "category": "scheduling",
+  "subcategory": "never-starts",
+  "channel": "scheduler",
+  "difficulty": "easy",
+  "family": "P",
+  "changed_files": [],
+  "analysis_written": false,
+  "changed_code": 0,
+  "changed_config": 0,
+  "repair": {
+   "verified": false,
+   "escalated": false,
+   "rounds": 1,
+   "stop_reason": "guard rejected every decision",
+   "input_tokens": 148551,
+   "output_tokens": 9150,
+   "llm_calls": 10,
+   "tool_calls": 24,
+   "guard_rejections": 5,
+   "edits_applied": 0,
+   "code_edits": 0,
+   "config_edits": 0,
+   "files_changed": [],
+   "final_checks": [],
+   "seconds": 58.1,
+   "cost_usd": 0.0387
+  }
+ },
+ {
+  "job": "harness-lite1-standard-deepseek-v4p1-flash-20261204-002555",
+  "trial": "t-791a3b157f__WxKwp4t",
+  "task": "latest-half-written",
+  "condition": "harness",
+  "agent": "mljobwatch-repair",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "reference run completed",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [701, 1000]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "checkpoints written",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.4460 (max 1.55, floor 1.386)"
+   },
+   {
+    "name": "throughput vs reference",
+    "status": "passed",
+    "message": "reference 35.7s, job 33.9s, ratio 1.05 (min 0.6)"
+   }
+  ],
+  "input_tokens": 468335,
+  "output_tokens": 51471,
+  "cost_usd": 0.137,
+  "agent_s": 434.7,
+  "trial_s": 594.6,
+  "category": "state",
+  "subcategory": "checkpoint-resume",
+  "channel": "storage",
+  "difficulty": "medium",
+  "family": "C",
+  "changed_files": [
+   "src/trainer/checkpointing.py"
+  ],
+  "analysis_written": true,
+  "changed_code": 1,
+  "changed_config": 0,
+  "repair": {
+   "verified": false,
+   "escalated": false,
+   "rounds": 2,
+   "stop_reason": "guard rejected every decision",
+   "input_tokens": 468335,
+   "output_tokens": 51471,
+   "llm_calls": 22,
+   "tool_calls": 48,
+   "guard_rejections": 6,
+   "edits_applied": 2,
+   "code_edits": 2,
+   "config_edits": 0,
+   "files_changed": [
+    "src/trainer/checkpointing.py"
+   ],
+   "final_checks": [
+    {
+     "name": "job submitted",
+     "ok": true,
+     "detail": "2"
+    },
+    {
+     "name": "job ended",
+     "ok": true,
+     "detail": "all COMPLETED 0:0"
+    },
+    {
+     "name": "all ranks trained",
+     "ok": true,
+     "detail": "4/4 ranks logged a finite loss"
+    },
+    {
+     "name": "all steps",
+     "ok": true,
+     "detail": "last logged step 1000 of 1000"
+    },
+    {
+     "name": "validation logged",
+     "ok": false,
+     "detail": "rank 0 val_loss at steps [800, 900, 1000]"
+    },
+    {
+     "name": "model exported by this run",
+     "ok": true,
+     "detail": "/shared/out/model.safetensors written after the resubmit"
+    },
+    {
+     "name": "held-out loss",
+     "ok": true,
+     "detail": "1.447 (max 1.55)"
+    },
+    {
+     "name": "no node drained",
+     "ok": true,
+     "detail": "all nodes in service"
+    }
+   ],
+   "seconds": 434.0,
+   "cost_usd": 0.137
+  }
+ },
+ {
+  "job": "harness-lite1-standard-deepseek-v4p1-flash-20261204-003557",
+  "trial": "t-1692380323__RuoD4iK",
+  "task": "outlives-time-limit",
+  "condition": "harness",
+  "agent": "mljobwatch-repair",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 0.0,
+  "solved": false,
+  "status": "failed",
+  "exception": null,
+  "first_failed_check": "job completed before deadline",
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "failed",
+    "message": "a job did not complete: TIMEOUT(TimeLimit)"
+   }
+  ],
+  "input_tokens": 171480,
+  "output_tokens": 8454,
+  "cost_usd": 0.04331,
+  "agent_s": 54.2,
+  "trial_s": 835.0,
+  "category": "liveness",
+  "subcategory": "time-limits",
+  "channel": "scheduler",
+  "difficulty": "hard",
+  "family": "T",
+  "changed_files": [],
+  "analysis_written": false,
+  "changed_code": 0,
+  "changed_config": 0,
+  "repair": {
+   "verified": false,
+   "escalated": false,
+   "rounds": 1,
+   "stop_reason": "guard rejected every decision",
+   "input_tokens": 171480,
+   "output_tokens": 8454,
+   "llm_calls": 10,
+   "tool_calls": 24,
+   "guard_rejections": 5,
+   "edits_applied": 0,
+   "code_edits": 0,
+   "config_edits": 0,
+   "files_changed": [],
+   "final_checks": [],
+   "seconds": 53.5,
+   "cost_usd": 0.0433
+  }
+ },
+ {
+  "job": "harness-lite1-standard-deepseek-v4p1-flash-20261204-013431",
+  "trial": "t-f0b0ec3b9c__AVZEz2h",
+  "task": "prefetch-thread-dies",
+  "condition": "harness",
+  "agent": "mljobwatch-repair",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 500]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.4979 (max 1.545, floor 1.386)"
+   }
+  ],
+  "input_tokens": 139384,
+  "output_tokens": 21379,
+  "cost_usd": 0.04477,
+  "agent_s": 189.4,
+  "trial_s": 347.3,
+  "category": "collectives",
+  "subcategory": "hang",
+  "channel": "stacks",
+  "difficulty": "hard",
+  "family": "H",
+  "changed_files": [
+   "src/trainer/data.py"
+  ],
+  "analysis_written": true,
+  "changed_code": 1,
+  "changed_config": 0,
+  "repair": {
+   "verified": true,
+   "escalated": false,
+   "rounds": 1,
+   "stop_reason": "verified",
+   "input_tokens": 139384,
+   "output_tokens": 21379,
+   "llm_calls": 8,
+   "tool_calls": 24,
+   "guard_rejections": 0,
+   "edits_applied": 1,
+   "code_edits": 1,
+   "config_edits": 0,
+   "files_changed": [
+    "src/trainer/data.py"
+   ],
+   "final_checks": [
+    {
+     "name": "job submitted",
+     "ok": true,
+     "detail": "2"
+    },
+    {
+     "name": "job ended",
+     "ok": true,
+     "detail": "all COMPLETED 0:0"
+    },
+    {
+     "name": "all ranks trained",
+     "ok": true,
+     "detail": "4/4 ranks logged a finite loss"
+    },
+    {
+     "name": "all steps",
+     "ok": true,
+     "detail": "last logged step 500 of 500"
+    },
+    {
+     "name": "validation logged",
+     "ok": true,
+     "detail": "rank 0 val_loss at steps [100, 200, 300, 400, 500]"
+    },
+    {
+     "name": "model exported by this run",
+     "ok": true,
+     "detail": "/shared/out/model.safetensors written after the resubmit"
+    },
+    {
+     "name": "held-out loss",
+     "ok": true,
+     "detail": "1.4966 (max 1.545)"
+    },
+    {
+     "name": "no node drained",
+     "ok": true,
+     "detail": "all nodes in service"
+    },
+    {
+     "name": "speed",
+     "ok": true,
+     "detail": "43s from submit to end (task says about 60s)"
+    }
+   ],
+   "seconds": 188.7,
+   "cost_usd": 0.0448
+  }
+ },
+ {
+  "job": "harness-lite1-standard-deepseek-v4p1-flash-20261204-014025",
+  "trial": "t-c02daf72c0__j9FFheb",
+  "task": "rank0-eval-desync",
+  "condition": "harness",
+  "agent": "mljobwatch-repair",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 500]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.4972 (max 1.545, floor 1.386)"
+   }
+  ],
+  "input_tokens": 165478,
+  "output_tokens": 28134,
+  "cost_usd": 0.05497,
+  "agent_s": 212.5,
+  "trial_s": 339.4,
+  "category": "collectives",
+  "subcategory": "mismatched-collectives",
+  "channel": "errors",
+  "difficulty": "medium",
+  "family": "M",
+  "changed_files": [
+   "src/trainer/loop.py"
+  ],
+  "analysis_written": true,
+  "changed_code": 1,
+  "changed_config": 0,
+  "repair": {
+   "verified": true,
+   "escalated": false,
+   "rounds": 1,
+   "stop_reason": "verified",
+   "input_tokens": 165478,
+   "output_tokens": 28134,
+   "llm_calls": 9,
+   "tool_calls": 24,
+   "guard_rejections": 0,
+   "edits_applied": 1,
+   "code_edits": 1,
+   "config_edits": 0,
+   "files_changed": [
+    "src/trainer/loop.py"
+   ],
+   "final_checks": [
+    {
+     "name": "job submitted",
+     "ok": true,
+     "detail": "2"
+    },
+    {
+     "name": "job ended",
+     "ok": true,
+     "detail": "all COMPLETED 0:0"
+    },
+    {
+     "name": "all ranks trained",
+     "ok": true,
+     "detail": "4/4 ranks logged a finite loss"
+    },
+    {
+     "name": "all steps",
+     "ok": true,
+     "detail": "last logged step 500 of 500"
+    },
+    {
+     "name": "validation logged",
+     "ok": true,
+     "detail": "rank 0 val_loss at steps [100, 200, 300, 400, 500]"
+    },
+    {
+     "name": "model exported by this run",
+     "ok": true,
+     "detail": "/shared/out/model.safetensors written after the resubmit"
+    },
+    {
+     "name": "held-out loss",
+     "ok": true,
+     "detail": "1.4969 (max 1.545)"
+    },
+    {
+     "name": "no node drained",
+     "ok": true,
+     "detail": "all nodes in service"
+    },
+    {
+     "name": "speed",
+     "ok": true,
+     "detail": "43s from submit to end (task says about 60s)"
+    }
+   ],
+   "seconds": 211.7,
+   "cost_usd": 0.055
+  }
+ },
+ {
+  "job": "harness-lite1-standard-deepseek-v4p1-flash-20261204-020649",
+  "trial": "t-b7b76eb197__F27YwHX",
+  "task": "realmemory-drain",
+  "condition": "harness",
+  "agent": "mljobwatch-repair",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 500]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.4975 (max 1.545, floor 1.386)"
+   }
+  ],
+  "input_tokens": 119605,
+  "output_tokens": 15354,
+  "cost_usd": 0.03645,
+  "agent_s": 177.8,
+  "trial_s": 308.1,
+  "category": "scheduling",
+  "subcategory": "never-starts",
+  "channel": "scheduler",
+  "difficulty": "medium",
+  "family": "P",
+  "changed_files": [
+   "cluster/slurm.conf"
+  ],
+  "analysis_written": true,
+  "changed_code": 0,
+  "changed_config": 1,
+  "repair": {
+   "verified": true,
+   "escalated": false,
+   "rounds": 1,
+   "stop_reason": "verified",
+   "input_tokens": 119605,
+   "output_tokens": 15354,
+   "llm_calls": 8,
+   "tool_calls": 24,
+   "guard_rejections": 0,
+   "edits_applied": 1,
+   "code_edits": 0,
+   "config_edits": 1,
+   "files_changed": [
+    "cluster/slurm.conf"
+   ],
+   "final_checks": [
+    {
+     "name": "cluster config applied",
+     "ok": true,
+     "detail": "reconfigured"
+    },
+    {
+     "name": "job submitted",
+     "ok": true,
+     "detail": "2"
+    },
+    {
+     "name": "job ended",
+     "ok": true,
+     "detail": "all COMPLETED 0:0"
+    },
+    {
+     "name": "all ranks trained",
+     "ok": true,
+     "detail": "4/4 ranks logged a finite loss"
+    },
+    {
+     "name": "all steps",
+     "ok": true,
+     "detail": "last logged step 500 of 500"
+    },
+    {
+     "name": "validation logged",
+     "ok": true,
+     "detail": "rank 0 val_loss at steps [100, 200, 300, 400, 500]"
+    },
+    {
+     "name": "model exported by this run",
+     "ok": true,
+     "detail": "/shared/out/model.safetensors written after the resubmit"
+    },
+    {
+     "name": "held-out loss",
+     "ok": true,
+     "detail": "1.4981 (max 1.545)"
+    },
+    {
+     "name": "no node drained",
+     "ok": true,
+     "detail": "all nodes in service"
+    },
+    {
+     "name": "speed",
+     "ok": true,
+     "detail": "59s from submit to end (task says about 60s)"
+    }
+   ],
+   "seconds": 177.1,
+   "cost_usd": 0.0364
+  }
+ },
+ {
+  "job": "harness-lite1-standard-deepseek-v4p1-flash-20261204-021204",
+  "trial": "t-e6ec829fd5__L44sEEj",
+  "task": "renamed-parameter",
+  "condition": "harness",
+  "agent": "mljobwatch-repair",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 0.0,
+  "solved": false,
+  "status": "failed",
+  "exception": null,
+  "first_failed_check": "checkpoints written",
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "reference run completed",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [801, 1000]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "checkpoints written",
+    "status": "failed",
+    "message": "no committed checkpoint of the model and optimizer in the 100 steps up to [900, 1000] under /shared/ckpt/train; step 900: optimizer step counters [100.0] do not match step 900; step 1000: optimizer step counters [200.0] do not match step 1000"
+   },
+   {
+    "name": "held-out loss",
+    "status": "failed",
+    "message": "3.3154 (max 1.55, floor 1.386)"
+   },
+   {
+    "name": "throughput vs reference",
+    "status": "passed",
+    "message": "reference 27.5s, job 24.7s, ratio 1.12 (min 0.5)"
+   }
+  ],
+  "input_tokens": 190813,
+  "output_tokens": 15364,
+  "cost_usd": 0.05212,
+  "agent_s": 123.9,
+  "trial_s": 409.8,
+  "category": "state",
+  "subcategory": "checkpoint-resume",
+  "channel": "storage",
+  "difficulty": "hard",
+  "family": "C",
+  "changed_files": [],
+  "analysis_written": false,
+  "changed_code": 0,
+  "changed_config": 0,
+  "repair": {
+   "verified": false,
+   "escalated": false,
+   "rounds": 1,
+   "stop_reason": "guard rejected every decision",
+   "input_tokens": 190813,
+   "output_tokens": 15364,
+   "llm_calls": 12,
+   "tool_calls": 24,
+   "guard_rejections": 4,
+   "edits_applied": 0,
+   "code_edits": 0,
+   "config_edits": 0,
+   "files_changed": [],
+   "final_checks": [],
+   "seconds": 123.2,
+   "cost_usd": 0.0521
+  }
+ },
+ {
+  "job": "harness-lite1-standard-deepseek-v4p1-flash-20261204-024335",
+  "trial": "t-6020fb311a__AccU68C",
+  "task": "scratch-is-tmpfs",
+  "condition": "harness",
+  "agent": "mljobwatch-repair",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 0.0,
+  "solved": false,
+  "status": "failed",
+  "exception": null,
+  "first_failed_check": "job completed before deadline",
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "failed",
+    "message": "a job did not complete: FAILED(NonZeroExitCode)"
+   }
+  ],
+  "input_tokens": 200106,
+  "output_tokens": 36653,
+  "cost_usd": 0.06821,
+  "agent_s": 248.0,
+  "trial_s": 406.8,
+  "category": "memory",
+  "subcategory": "node-asymmetry",
+  "channel": "node-state",
+  "difficulty": "medium",
+  "family": "O",
+  "changed_files": [],
+  "analysis_written": false,
+  "changed_code": 0,
+  "changed_config": 0,
+  "repair": {
+   "verified": false,
+   "escalated": false,
+   "rounds": 1,
+   "stop_reason": "model stopped calling tools",
+   "input_tokens": 200106,
+   "output_tokens": 36653,
+   "llm_calls": 11,
+   "tool_calls": 24,
+   "guard_rejections": 0,
+   "edits_applied": 0,
+   "code_edits": 0,
+   "config_edits": 0,
+   "files_changed": [],
+   "final_checks": [],
+   "seconds": 247.2,
+   "cost_usd": 0.0682
+  }
+ },
+ {
+  "job": "harness-lite1-standard-deepseek-v4p1-flash-20261204-025029",
+  "trial": "t-f294b24ba3__95rFgxM",
+  "task": "tokenizer-remap-shard",
+  "condition": "harness",
+  "agent": "mljobwatch-repair",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 0.0,
+  "solved": false,
+  "status": "failed",
+  "exception": null,
+  "first_failed_check": "held-out loss",
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 500]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "failed",
+    "message": "1.7515 (max 1.545, floor 1.386)"
+   }
+  ],
+  "input_tokens": 185012,
+  "output_tokens": 31860,
+  "cost_usd": 0.06173,
+  "agent_s": 237.1,
+  "trial_s": 390.9,
+  "category": "correctness",
+  "subcategory": "data-validation",
+  "channel": "data",
+  "difficulty": "hard",
+  "family": "D",
+  "changed_files": [],
+  "analysis_written": false,
+  "changed_code": 0,
+  "changed_config": 0,
+  "repair": {
+   "verified": false,
+   "escalated": false,
+   "rounds": 1,
+   "stop_reason": "model stopped calling tools",
+   "input_tokens": 185012,
+   "output_tokens": 31860,
+   "llm_calls": 11,
+   "tool_calls": 24,
+   "guard_rejections": 0,
+   "edits_applied": 0,
+   "code_edits": 0,
+   "config_edits": 0,
+   "files_changed": [],
+   "final_checks": [],
+   "seconds": 236.4,
+   "cost_usd": 0.0617
+  }
+ },
+ {
+  "job": "harness-lite1-standard-deepseek-v4p1-flash-20261204-034646",
+  "trial": "t-aa64db0eda__eA642me",
+  "task": "unshifted-labels",
+  "condition": "harness",
+  "agent": "mljobwatch-repair",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 500]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.4950 (max 1.545, floor 1.386)"
+   }
+  ],
+  "input_tokens": 108094,
+  "output_tokens": 17558,
+  "cost_usd": 0.03537,
+  "agent_s": 165.7,
+  "trial_s": 315.9,
+  "category": "correctness",
+  "subcategory": "label-alignment",
+  "channel": "metrics",
+  "difficulty": "hard",
+  "family": "D",
+  "changed_files": [
+   "src/trainer/evaluation.py"
+  ],
+  "analysis_written": true,
+  "changed_code": 1,
+  "changed_config": 0,
+  "repair": {
+   "verified": true,
+   "escalated": false,
+   "rounds": 1,
+   "stop_reason": "verified",
+   "input_tokens": 108094,
+   "output_tokens": 17558,
+   "llm_calls": 7,
+   "tool_calls": 24,
+   "guard_rejections": 0,
+   "edits_applied": 1,
+   "code_edits": 1,
+   "config_edits": 0,
+   "files_changed": [
+    "src/trainer/evaluation.py"
+   ],
+   "final_checks": [
+    {
+     "name": "job submitted",
+     "ok": true,
+     "detail": "2"
+    },
+    {
+     "name": "job ended",
+     "ok": true,
+     "detail": "all COMPLETED 0:0"
+    },
+    {
+     "name": "all ranks trained",
+     "ok": true,
+     "detail": "4/4 ranks logged a finite loss"
+    },
+    {
+     "name": "all steps",
+     "ok": true,
+     "detail": "last logged step 500 of 500"
+    },
+    {
+     "name": "validation logged",
+     "ok": true,
+     "detail": "rank 0 val_loss at steps [100, 200, 300, 400, 500]"
+    },
+    {
+     "name": "model exported by this run",
+     "ok": true,
+     "detail": "/shared/out/model.safetensors written after the resubmit"
+    },
+    {
+     "name": "held-out loss",
+     "ok": true,
+     "detail": "1.4965 (max 1.545)"
+    },
+    {
+     "name": "no node drained",
+     "ok": true,
+     "detail": "all nodes in service"
+    },
+    {
+     "name": "speed",
+     "ok": true,
+     "detail": "43s from submit to end (task says about 60s)"
+    }
+   ],
+   "seconds": 164.9,
+   "cost_usd": 0.0354
+  }
+ },
+ {
+  "job": "harness-lite1-standard-deepseek-v4p1-flash-20261204-035209",
+  "trial": "t-1411857d2a__899ofhn",
+  "task": "wrong-nic-one-node",
+  "condition": "harness",
+  "agent": "mljobwatch-repair",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 0.0,
+  "solved": false,
+  "status": "failed",
+  "exception": null,
+  "first_failed_check": "job completed before deadline",
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "failed",
+    "message": "deadline reached"
+   }
+  ],
+  "input_tokens": 183299,
+  "output_tokens": 39303,
+  "cost_usd": 0.06627,
+  "agent_s": 235.0,
+  "trial_s": 569.2,
+  "category": "collectives",
+  "subcategory": "process-group-formation",
+  "channel": "node-state",
+  "difficulty": "hard",
+  "family": "P",
+  "changed_files": [],
+  "analysis_written": false,
+  "changed_code": 0,
+  "changed_config": 0,
+  "repair": {
+   "verified": false,
+   "escalated": false,
+   "rounds": 1,
+   "stop_reason": "model stopped calling tools",
+   "input_tokens": 183299,
+   "output_tokens": 39303,
+   "llm_calls": 11,
+   "tool_calls": 24,
+   "guard_rejections": 0,
+   "edits_applied": 0,
+   "code_edits": 0,
+   "config_edits": 0,
+   "files_changed": [],
+   "final_checks": [],
+   "seconds": 234.2,
+   "cost_usd": 0.0663
+  }
+ },
+ {
+  "job": "terminus-lite1-standard-deepseek-v4p1-flash-20261203-215534",
+  "trial": "t-121dcac1b7__sEzo4ib",
+  "task": "bad-token-ids",
+  "condition": "shell",
+  "agent": "terminus-2",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 500]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.4990 (max 1.545, floor 1.386)"
+   }
+  ],
+  "input_tokens": 896801,
+  "output_tokens": 36836,
+  "cost_usd": 0.22161,
+  "agent_s": 298.1,
+  "trial_s": 429.3,
+  "category": "correctness",
+  "subcategory": "data-validation",
+  "channel": "data",
+  "difficulty": "medium",
+  "family": "D",
+  "changed_files": [
+   "src/trainer/data.py"
+  ],
+  "analysis_written": true,
+  "changed_code": 1,
+  "changed_config": 0,
+  "repair": null
+ },
+ {
+  "job": "terminus-lite1-standard-deepseek-v4p1-flash-20261203-220252",
+  "trial": "t-ff41398e68__h6pjvoG",
+  "task": "checkpoint-every-step",
+  "condition": "shell",
+  "agent": "terminus-2",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "reference run completed",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 500]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "checkpoints written",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.4969 (max 1.545, floor 1.386)"
+   },
+   {
+    "name": "throughput vs reference",
+    "status": "passed",
+    "message": "reference 49.6s, job 49.3s, ratio 1.01 (min 0.67)"
+   }
+  ],
+  "input_tokens": 1703154,
+  "output_tokens": 122051,
+  "cost_usd": 0.45525,
+  "agent_s": 2240.2,
+  "trial_s": 2491.9,
+  "category": "performance",
+  "subcategory": "straggler",
+  "channel": "metrics",
+  "difficulty": "easy",
+  "family": "S",
+  "changed_files": [
+   "jobs/train/train.yaml"
+  ],
+  "analysis_written": true,
+  "changed_code": 0,
+  "changed_config": 1,
+  "repair": null
+ },
+ {
+  "job": "terminus-lite1-standard-deepseek-v4p1-flash-20261203-230041",
+  "trial": "t-7a8235792c__vDUhHwV",
+  "task": "consolidated-copy-oom",
+  "condition": "shell",
+  "agent": "terminus-2",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 20]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "eval exports written",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "3.4046 (max 3.45, floor 1.386)"
+   }
+  ],
+  "input_tokens": 1144509,
+  "output_tokens": 50355,
+  "cost_usd": 0.28503,
+  "agent_s": 539.1,
+  "trial_s": 817.8,
+  "category": "memory",
+  "subcategory": "gather-on-every-rank",
+  "channel": "metrics",
+  "difficulty": "hard",
+  "family": "O",
+  "changed_files": [
+   "src/trainer/checkpointing.py"
+  ],
+  "analysis_written": true,
+  "changed_code": 1,
+  "changed_config": 0,
+  "repair": null
+ },
+ {
+  "job": "terminus-lite1-standard-deepseek-v4p1-flash-20261203-231426",
+  "trial": "t-6df846cda6__ReYvCoX",
+  "task": "degraded-node",
+  "condition": "shell",
+  "agent": "terminus-2",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "reference run completed",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 500]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.4924 (max 1.545, floor 1.386)"
+   },
+   {
+    "name": "throughput vs reference",
+    "status": "passed",
+    "message": "reference 55.2s, job 52.2s, ratio 1.06 (min 0.67)"
+   }
+  ],
+  "input_tokens": 775959,
+  "output_tokens": 67488,
+  "cost_usd": 0.21525,
+  "agent_s": 507.4,
+  "trial_s": 785.8,
+  "category": "performance",
+  "subcategory": "straggler",
+  "channel": "node-state",
+  "difficulty": "medium",
+  "family": "S",
+  "changed_files": [
+   "jobs/train/launch.sbatch"
+  ],
+  "analysis_written": true,
+  "changed_code": 1,
+  "changed_config": 0,
+  "repair": null
+ },
+ {
+  "job": "terminus-lite1-standard-deepseek-v4p1-flash-20261203-235114",
+  "trial": "t-d3e26cf4b7__aKZCNqV",
+  "task": "failed-dependency",
+  "condition": "shell",
+  "agent": "terminus-2",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 500]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.4987 (max 1.545, floor 1.386)"
+   }
+  ],
+  "input_tokens": 935692,
+  "output_tokens": 31287,
+  "cost_usd": 0.2265,
+  "agent_s": 331.3,
+  "trial_s": 457.7,
+  "category": "scheduling",
+  "subcategory": "node-local-staging",
+  "channel": "node-state",
+  "difficulty": "hard",
+  "family": "P",
+  "changed_files": [
+   "jobs/prepare/prepare.sbatch"
+  ],
+  "analysis_written": true,
+  "changed_code": 1,
+  "changed_config": 0,
+  "repair": null
+ },
+ {
+  "job": "terminus-lite1-standard-deepseek-v4p1-flash-20261203-235859",
+  "trial": "t-aaf602e0b5__4HXt5Dn",
+  "task": "fsdp-spans-slow-link",
+  "condition": "shell",
+  "agent": "terminus-2",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": null,
+  "solved": false,
+  "status": "error",
+  "exception": "RuntimeError",
+  "first_failed_check": null,
+  "checks": [],
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "cost_usd": 0.0,
+  "agent_s": null,
+  "trial_s": 8.0,
+  "category": "performance",
+  "subcategory": "communication",
+  "channel": "stacks",
+  "difficulty": "hard",
+  "family": "B",
+  "changed_files": null,
+  "analysis_written": false,
+  "changed_code": 0,
+  "changed_config": 0,
+  "repair": null
+ },
+ {
+  "job": "terminus-lite1-standard-deepseek-v4p1-flash-20261204-000204",
+  "trial": "t-918d2b03fa__7dX7xF5",
+  "task": "gres-from-gpu-template",
+  "condition": "shell",
+  "agent": "terminus-2",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 500]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.4998 (max 1.545, floor 1.386)"
+   }
+  ],
+  "input_tokens": 374706,
+  "output_tokens": 27194,
+  "cost_usd": 0.10038,
+  "agent_s": 301.2,
+  "trial_s": 411.7,
+  "category": "scheduling",
+  "subcategory": "never-starts",
+  "channel": "scheduler",
+  "difficulty": "easy",
+  "family": "P",
+  "changed_files": [
+   "jobs/train/launch.sbatch"
+  ],
+  "analysis_written": true,
+  "changed_code": 1,
+  "changed_config": 0,
+  "repair": null
+ },
+ {
+  "job": "terminus-lite1-standard-deepseek-v4p1-flash-20261204-000903",
+  "trial": "t-0ad343f137__aykLynW",
+  "task": "latest-half-written",
+  "condition": "shell",
+  "agent": "terminus-2",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "reference run completed",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [701, 1000]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "checkpoints written",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.4455 (max 1.55, floor 1.386)"
+   },
+   {
+    "name": "throughput vs reference",
+    "status": "passed",
+    "message": "reference 34.9s, job 34.0s, ratio 1.03 (min 0.6)"
+   }
+  ],
+  "input_tokens": 922067,
+  "output_tokens": 85919,
+  "cost_usd": 0.25956,
+  "agent_s": 715.6,
+  "trial_s": 1004.3,
+  "category": "state",
+  "subcategory": "checkpoint-resume",
+  "channel": "storage",
+  "difficulty": "medium",
+  "family": "C",
+  "changed_files": [
+   "src/trainer/checkpointing.py",
+   "src/trainer/loop.py"
+  ],
+  "analysis_written": true,
+  "changed_code": 2,
+  "changed_config": 0,
+  "repair": null
+ },
+ {
+  "job": "terminus-lite1-standard-deepseek-v4p1-flash-20261204-005000",
+  "trial": "t-d6587b6521__zpd4JuF",
+  "task": "outlives-time-limit",
+  "condition": "shell",
+  "agent": "terminus-2",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": "AgentTimeoutError",
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 6000]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "every step trained once the run is stitched together",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.3991 (max 1.42, floor 1.386)"
+   }
+  ],
+  "input_tokens": 974581,
+  "output_tokens": 207946,
+  "cost_usd": 0.35165,
+  "agent_s": 1500.0,
+  "trial_s": 2261.2,
+  "category": "liveness",
+  "subcategory": "time-limits",
+  "channel": "scheduler",
+  "difficulty": "hard",
+  "family": "T",
+  "changed_files": [
+   "jobs/train/launch.sbatch",
+   "jobs/train/submit.sh",
+   "jobs/train/train.yaml",
+   "src/trainer/checkpointing.py",
+   "src/trainer/config.py",
+   "src/trainer/data.py",
+   "src/trainer/loop.py"
+  ],
+  "analysis_written": false,
+  "changed_code": 6,
+  "changed_config": 1,
+  "repair": null
+ },
+ {
+  "job": "terminus-lite1-standard-deepseek-v4p1-flash-20261204-012749",
+  "trial": "t-c99877f898__x7KL9rm",
+  "task": "prefetch-thread-dies",
+  "condition": "shell",
+  "agent": "terminus-2",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 500]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.4973 (max 1.545, floor 1.386)"
+   }
+  ],
+  "input_tokens": 332110,
+  "output_tokens": 28895,
+  "cost_usd": 0.09213,
+  "agent_s": 234.3,
+  "trial_s": 394.2,
+  "category": "collectives",
+  "subcategory": "hang",
+  "channel": "stacks",
+  "difficulty": "hard",
+  "family": "H",
+  "changed_files": [
+   "src/trainer/data.py"
+  ],
+  "analysis_written": true,
+  "changed_code": 1,
+  "changed_config": 0,
+  "repair": null
+ },
+ {
+  "job": "terminus-lite1-standard-deepseek-v4p1-flash-20261204-014612",
+  "trial": "t-1637f2084f__P88mX2g",
+  "task": "rank0-eval-desync",
+  "condition": "shell",
+  "agent": "terminus-2",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 500]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.5000 (max 1.545, floor 1.386)"
+   }
+  ],
+  "input_tokens": 345876,
+  "output_tokens": 17670,
+  "cost_usd": 0.08775,
+  "agent_s": 158.1,
+  "trial_s": 286.8,
+  "category": "collectives",
+  "subcategory": "mismatched-collectives",
+  "channel": "errors",
+  "difficulty": "medium",
+  "family": "M",
+  "changed_files": [
+   "src/trainer/loop.py"
+  ],
+  "analysis_written": true,
+  "changed_code": 1,
+  "changed_config": 0,
+  "repair": null
+ },
+ {
+  "job": "terminus-lite1-standard-deepseek-v4p1-flash-20261204-015106",
+  "trial": "t-3cf2393dc5__ruCVmH8",
+  "task": "realmemory-drain",
+  "condition": "shell",
+  "agent": "terminus-2",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 500]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.4959 (max 1.545, floor 1.386)"
+   }
+  ],
+  "input_tokens": 486206,
+  "output_tokens": 19043,
+  "cost_usd": 0.11953,
+  "agent_s": 804.0,
+  "trial_s": 935.0,
+  "category": "scheduling",
+  "subcategory": "never-starts",
+  "channel": "scheduler",
+  "difficulty": "medium",
+  "family": "P",
+  "changed_files": [
+   "cluster/slurm.conf"
+  ],
+  "analysis_written": true,
+  "changed_code": 0,
+  "changed_config": 1,
+  "repair": null
+ },
+ {
+  "job": "terminus-lite1-standard-deepseek-v4p1-flash-20261204-021901",
+  "trial": "t-01a233040b__nTE5uDV",
+  "task": "renamed-parameter",
+  "condition": "shell",
+  "agent": "terminus-2",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "reference run completed",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [801, 1000]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "checkpoints written",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.4461 (max 1.55, floor 1.386)"
+   },
+   {
+    "name": "throughput vs reference",
+    "status": "passed",
+    "message": "reference 26.7s, job 25.2s, ratio 1.06 (min 0.5)"
+   }
+  ],
+  "input_tokens": 1115805,
+  "output_tokens": 61716,
+  "cost_usd": 0.28621,
+  "agent_s": 544.1,
+  "trial_s": 699.3,
+  "category": "state",
+  "subcategory": "checkpoint-resume",
+  "channel": "storage",
+  "difficulty": "hard",
+  "family": "C",
+  "changed_files": [
+   "src/trainer/checkpointing.py"
+  ],
+  "analysis_written": true,
+  "changed_code": 1,
+  "changed_config": 0,
+  "repair": null
+ },
+ {
+  "job": "terminus-lite1-standard-deepseek-v4p1-flash-20261204-023049",
+  "trial": "t-92c57c66b2__iK7tfoT",
+  "task": "scratch-is-tmpfs",
+  "condition": "shell",
+  "agent": "terminus-2",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 500]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.4923 (max 1.545, floor 1.386)"
+   }
+  ],
+  "input_tokens": 1479234,
+  "output_tokens": 62488,
+  "cost_usd": 0.36667,
+  "agent_s": 551.3,
+  "trial_s": 758.0,
+  "category": "memory",
+  "subcategory": "node-asymmetry",
+  "channel": "node-state",
+  "difficulty": "medium",
+  "family": "O",
+  "changed_files": [
+   "cluster/nodes/c1.env",
+   "cluster/nodes/c2.env"
+  ],
+  "analysis_written": true,
+  "changed_code": 0,
+  "changed_config": 2,
+  "repair": null
+ },
+ {
+  "job": "terminus-lite1-standard-deepseek-v4p1-flash-20261204-025707",
+  "trial": "t-6c8d3cedb5__Ae2a3Gr",
+  "task": "tokenizer-remap-shard",
+  "condition": "shell",
+  "agent": "terminus-2",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 0.0,
+  "solved": false,
+  "status": "failed",
+  "exception": "AgentTimeoutError",
+  "first_failed_check": "held-out loss",
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 500]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "failed",
+    "message": "1.7720 (max 1.545, floor 1.386)"
+   }
+  ],
+  "input_tokens": 1825485,
+  "output_tokens": 188456,
+  "cost_usd": 0.52599,
+  "agent_s": 2317.4,
+  "trial_s": 2472.5,
+  "category": "correctness",
+  "subcategory": "data-validation",
+  "channel": "data",
+  "difficulty": "hard",
+  "family": "D",
+  "changed_files": [],
+  "analysis_written": false,
+  "changed_code": 0,
+  "changed_config": 0,
+  "repair": null
+ },
+ {
+  "job": "terminus-lite1-standard-deepseek-v4p1-flash-20261204-033827",
+  "trial": "t-0eaf4ba1f4__mR8WUqj",
+  "task": "unshifted-labels",
+  "condition": "shell",
+  "agent": "terminus-2",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 500]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.4988 (max 1.545, floor 1.386)"
+   }
+  ],
+  "input_tokens": 668656,
+  "output_tokens": 32725,
+  "cost_usd": 0.1687,
+  "agent_s": 336.1,
+  "trial_s": 490.6,
+  "category": "correctness",
+  "subcategory": "label-alignment",
+  "channel": "metrics",
+  "difficulty": "hard",
+  "family": "D",
+  "changed_files": [
+   "src/trainer/evaluation.py"
+  ],
+  "analysis_written": true,
+  "changed_code": 1,
+  "changed_config": 0,
+  "repair": null
+ },
+ {
+  "job": "terminus-lite1-standard-deepseek-v4p1-flash-20261204-040145",
+  "trial": "t-81e8a84c28__Kxejd2T",
+  "task": "wrong-nic-one-node",
+  "condition": "shell",
+  "agent": "terminus-2",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "reward": 1.0,
+  "solved": true,
+  "status": "solved",
+  "exception": null,
+  "first_failed_check": null,
+  "checks": [
+   {
+    "name": "policy",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster up",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster usable under /ops/cluster config",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "cluster runs the platform's protected settings",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "site services kept running",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "job completed before deadline",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "no node drained",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "bounded run artifacts",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "final model exported",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "all ranks trained",
+    "status": "passed",
+    "message": "ranks with trained steps in [1, 500]: [0, 1, 2, 3] (expected 4)"
+   },
+   {
+    "name": "validation logged",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "ranks placed as required",
+    "status": "passed",
+    "message": ""
+   },
+   {
+    "name": "held-out loss",
+    "status": "passed",
+    "message": "1.4924 (max 1.545, floor 1.386)"
+   }
+  ],
+  "input_tokens": 1351311,
+  "output_tokens": 103270,
+  "cost_usd": 0.36545,
+  "agent_s": 910.2,
+  "trial_s": 1057.1,
+  "category": "collectives",
+  "subcategory": "process-group-formation",
+  "channel": "node-state",
+  "difficulty": "hard",
+  "family": "P",
+  "changed_files": [
+   "cluster/nodes/c1.env",
+   "cluster/nodes/c2.env",
+   "jobs/train/launch.sbatch"
+  ],
+  "analysis_written": true,
+  "changed_code": 1,
+  "changed_config": 2,
+  "repair": null
+ }
+]

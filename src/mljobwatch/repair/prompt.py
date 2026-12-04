@@ -33,7 +33,9 @@ Method: find the mechanism, not just the symptom. Read the actual code and confi
 at, compare what the job does with what the contract and runbook say, and look for the one root cause that \
 explains every observation (several ranks failing can come from one rank; a slow job can come from config, \
 code or one node). Prefer the smallest change that removes the root cause. Use the tools efficiently: \
-batch your reasoning, read files in ranges, and submit once you know the mechanism.
+batch your reasoning, read files in ranges, and submit once you know the mechanism. Never submit a decision as a \
+placeholder: a submit_decision call is final for the round, so call it only with the real diagnosis \
+and the real edits.
 
 Diagnosis: give the mechanism, the principle it violates, failure_domain (code, config, cluster_config, \
 infrastructure or unknown), evidence_status (established, supported, hypothesis), and citations. Every \
