@@ -285,7 +285,7 @@ cd brokenml && make image
 uv run bench run fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash prefetch-thread-dies \
     --agent mljobwatch.repair.harbor_agent:MLJobsWatchRepairAgent --env-file .env.fireworks --reasoning-effort default
 # the experiment: harness vs Terminus 2, task by task, resumable, stops before the budget
-python -m mljobwatch.eval brokenml-run --brokenml ../brokenml --tasks @tasks.txt --run-tag lite1 \
+python -m mljobwatch.eval brokenml-run --brokenml ../brokenml --tasks tasks.txt --run-tag lite1 \
     --model fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash --env-file .env.fireworks --budget-usd 20
 python -m mljobwatch.eval brokenml-report --jobs ../brokenml/runs/jobs --tasks ../brokenml/tasks/test \
     --prefix harness-lite1 --prefix terminus-lite1 --out results/brokenml
