@@ -260,6 +260,39 @@ python -m mljobwatch.eval babel-run       --out live --run-root ~/mljobswatch_ru
 
 On Babel, user processes on login nodes end when the SSH session ends, and `tmux` sessions go with them. So run these commands inside a CPU-only Slurm job on the GPU partition (`dei-group` accepts CPU-only jobs). That job should unset its own `SLURM_*` variables, so that the jobs it submits do not inherit them. Each live trial requests 1 GPU (2 for DDP) and a 10-minute wall-time cap. It records every job id it spawns and cancels them all in a `finally` block. Each finished trial is saved to `results/` before the next one starts.
 
+## Repair mode: code and config edits (BrokenML)
+
+The monitor above never edits your code or config. Repair mode (`mljobwatch.repair`) adds two structured actions for setups where the fix must change the job's repository: `code_edit` (`.py`, `.sh`, `.sbatch`) and `config_edit` (`.yaml`, `.conf`, `.env`, ...). It was built to evaluate the harness on [BrokenML](https://github.com/zhebrak/brokenml), a benchmark of 46 broken distributed training jobs (PyTorch over Gloo on a two-node Slurm cluster in Docker Compose) where the agent must repair the job by editing the `/ops` repository, and a separate grader re-runs it on a fresh cluster.
+
+The harness keeps the monitor's shape:
+
+| Stage | What it does |
+|---|---|
+| collect | the five sources mapped onto the BrokenML workstation (scheduler, resources, training, process, storage) plus the repository (`/ops` file list, `CONTRACT.md`, `RUNBOOK.md`, the job's config and scripts); each becomes a numbered `evidence/<source>` section the LLM can cite |
+| decide | the LLM investigates with read-only tools (`read_file`, `grep`, `run_command` on an allow-list) and submits one decision: `edit_and_rerun` with a list of edits, or `escalate` |
+| guard | deterministic and run before anything is written: path inside `/ops`, protected files (`RUNBOOK.md`, `CONTRACT.md`, `ANALYSIS.md`, the contract's frozen files), declared kind matches the file type, `old_text` occurs exactly once, Python parses, YAML loads, and the job's contract holds (frozen keys, bounds, batch product, allowed `slurm.conf` settings, size limit; parsed from `CONTRACT.md`). Citations must point at lines the model was shown. A rejected decision goes back to the model with the reasons |
+| act | write the edits (`bash -n` on shell scripts, reverted on failure), `ocb cluster apply` if `cluster/` changed, cancel the team's old jobs, `ocb submit` |
+| verify | watch the job (stack dump and cancel on a stall, cancel when pending for a reason that will not clear), then check what the contract states: completed 0:0, every rank trained, all steps, validation cadence, a fresh export, `ocb score` under the held-out bound, no node drained, speed. A failure becomes the evidence for the next round |
+
+Rounds repeat until verification passes, the model escalates, or the budget (4 rounds, 1350 s, a token cap) runs out. `ANALYSIS.md` is written from the diagnosis after every applied round. Every stage is logged to `repair_audit.jsonl`.
+
+Running it on BrokenML (a Linux or macOS host with Docker; on Apple Silicon build the images natively with `make image`, since the published ones are x86 only):
+
+```bash
+uv tool install harbor==0.23.0 --with-editable /path/to/MLJobsWatch --with openai
+cd brokenml && make image
+# one task, our harness (FIREWORKS_API_KEY in .env.fireworks; the fireworks_ai/ prefix selects the endpoint)
+uv run bench run fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash prefetch-thread-dies \
+    --agent mljobwatch.repair.harbor_agent:MLJobsWatchRepairAgent --env-file .env.fireworks --reasoning-effort default
+# the experiment: harness vs Terminus 2, task by task, resumable, stops before the budget
+python -m mljobwatch.eval brokenml-run --brokenml ../brokenml --tasks tasks.txt --run-tag lite1 \
+    --model fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash --env-file .env.fireworks --budget-usd 20
+python -m mljobwatch.eval brokenml-report --jobs ../brokenml/runs/jobs --tasks ../brokenml/tasks/test \
+    --prefix harness-lite1 --prefix terminus-lite1 --out results/brokenml
+```
+
+Results: [results/brokenml/](results/brokenml).
+
 ## Status
 
 Early (version 0.1.0). Covered by unit tests and end-to-end tests against a local fake Slurm. Run live on an NCSA Delta GPU partition for single-GPU faults (crash, exception, transient checkpoint load error, corrupt checkpoint, one-off NaN, persistent NaN, bad node, hang) with the rules policy.
