@@ -204,3 +204,29 @@ def test_placeholder_diagnosis_sent_back(tmp_path):
     llm = ScriptedLLM([[lazy], [submit([FIX], cites=[{"file": "evidence/repo", "line": 1}])]])
     h, out = run(ws, llm, tmp_path)
     assert out.guard_rejections == 1 and out.verified
+
+
+def test_dead_round_starts_a_fresh_round(tmp_path):
+    """A round where the model stops calling tools changes nothing; the next round gets a note and can fix."""
+    ws = FakeWorkstation()
+    llm = ScriptedLLM([
+        [], [], [],  # three empty replies: round 1 has no decision
+        [("read_file", {"path": "/ops/src/trainer/data.py"})],
+        [submit([FIX])],
+    ])
+    h, out = run(ws, llm, tmp_path)
+    assert out.verified and out.rounds == 2 and out.dead_rounds == 1 and out.stop_reason == "verified"
+    first_round2 = llm.seen[3][0]["content"]
+    assert "Round 1 ended without a usable decision" in first_round2
+
+
+def test_tool_budget_warning(tmp_path):
+    ws = FakeWorkstation()
+    llm = ScriptedLLM([
+        [("read_file", {"path": "/ops/src/trainer/data.py"})] * 3,
+        [submit([FIX])],
+    ])
+    h, out = run(ws, llm, tmp_path, max_tool_calls=5)
+    assert out.verified
+    tool_msg = llm.seen[1][-1]
+    assert "2 read-only tool calls left" in tool_msg["results"][-1]["content"]

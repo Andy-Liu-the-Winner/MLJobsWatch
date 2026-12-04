@@ -52,11 +52,14 @@ print(json.dumps(out))
 """
 
 
+RETRYABLE = ("model stopped calling tools", "guard rejected every decision")
+
+
 @dataclass
 class RepairConfig:
     budget_s: float = 1350.0  # Harbor gives the agent 1500 s; keep a margin
     max_rounds: int = 4
-    max_tool_calls: int = 24  # per round
+    max_tool_calls: int = 60  # per round; the model often sends several calls per turn
     decide_timeout_s: float = 480.0
     guard_repairs: int = 3
     tool_output_chars: int = 7000
@@ -87,6 +90,7 @@ class Outcome:
     llm_calls: int = 0
     tool_calls: int = 0
     guard_rejections: int = 0
+    dead_rounds: int = 0  # rounds that ended with no usable decision
     edits_applied: int = 0
     code_edits: int = 0
     config_edits: int = 0
@@ -157,9 +161,15 @@ class RepairHarness:
                 break
             self.out.rounds = rnd
             decide_end = min(self.clock() + self.cfg.decide_timeout_s, end - self.cfg.verify_reserve_s)
+            self.out.stop_reason = ""
             dec = await self._decide(instruction, ev, history, contract, pristine, decide_end, rnd)
             if dec is None:
                 self.out.stop_reason = self.out.stop_reason or "no decision"
+                if self.out.stop_reason in RETRYABLE:
+                    self.out.dead_rounds += 1
+                    history.append(f"Round {rnd} ended without a usable decision ({self.out.stop_reason}); nothing "
+                                   "was changed. Investigate with fewer, targeted reads, then submit real edits.")
+                    continue
                 break
             last_diag = dec.payload
             self.audit("decision", round=rnd, action=dec.action, payload=dec.payload)
@@ -357,7 +367,12 @@ class RepairHarness:
                     self.out.stop_reason = "model stopped calling tools"
                     return None
                 messages.append({"role": "assistant", "text": resp.text, "tool_calls": [], "raw": resp.raw})
-                messages.append({"role": "user", "content": "Call a tool, or call submit_decision with your decision."})
+                if getattr(resp, "stop_reason", "") == "length":
+                    note = ("Your reply hit the output limit before any tool call. Reason briefly, then call "
+                            "submit_decision (or one more tool) right away.")
+                else:
+                    note = "Call a tool, or call submit_decision with your decision."
+                messages.append({"role": "user", "content": note})
                 continue
             messages.append({"role": "assistant", "text": resp.text, "tool_calls": list(resp.tool_calls),
                              "raw": resp.raw})
@@ -390,6 +405,10 @@ class RepairHarness:
                 text, is_err = await self._tool(c.name, args)
                 results.append({"id": c.id, "content": text, "is_error": is_err})
                 self.audit("tool", round=rnd, name=c.name, input=args, is_error=is_err, output=text[:1500])
+            left = self.cfg.max_tool_calls - n_tools
+            if 0 < left <= 10 and results:
+                results[-1] = dict(results[-1], content=f"{results[-1]['content']}\n[{left} read-only tool calls "
+                                                         "left this round; then only submit_decision is offered]")
             messages.append({"role": "tool", "results": results})
             if decided is not None:
                 return decided

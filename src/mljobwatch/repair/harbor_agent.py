@@ -100,7 +100,7 @@ class MLJobsWatchRepairAgent(BaseAgent):
         if not key:
             raise RuntimeError("set FIREWORKS_API_KEY or OPENAI_API_KEY for the repair harness")
         sdk = openai.OpenAI(api_key=key, base_url=self.base_url, max_retries=1)
-        return OpenAICompatClient(model=model, max_tokens=8192, sdk_client=sdk)
+        return OpenAICompatClient(model=model, max_tokens=32768, sdk_client=sdk)
 
     async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
         self.logs_dir.mkdir(parents=True, exist_ok=True)
