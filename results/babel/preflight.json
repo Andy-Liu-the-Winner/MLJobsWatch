@@ -1,0 +1,20 @@
+{
+ "checks": {
+  "compute_sees_login_file": true,
+  "has_sacct": true,
+  "has_sbatch": true,
+  "has_scancel": true,
+  "has_sinfo": true,
+  "has_squeue": true,
+  "job_state": "COMPLETED",
+  "login_sees_compute_file": true,
+  "node": "babel-s9-24",
+  "partition": "dei-group up 2 gpu:A6000:8",
+  "run_root_writable_login": true,
+  "sbatch": "Submitted batch job 11332879",
+  "torch": "2.15.0+cu132 True",
+  "workload_visible": true
+ },
+ "ok": true,
+ "time": 1796010775.941763
+}

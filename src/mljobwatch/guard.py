@@ -236,7 +236,10 @@ def _judge(
     return _Accept(action, fix, tuple(notes))
 
 
-def apply(decision: Decision, inp: PolicyInput, rule_decision: Optional[Decision]) -> GuardVerdict:
+def apply(decision: Decision, inp: PolicyInput, rule_decision: Optional[Decision],
+          fallback_to_rules: bool = True) -> GuardVerdict:
+    """fallback_to_rules=False (evaluation without rules fallback): a rejected decision ends
+    in the safe stop (usually OBSERVE), never in rule_decision or a plain retry."""
     reasons: list[str] = []
     d = _ground(decision, inp, reasons)
     kept = len(d.diagnosis.citations)
@@ -251,6 +254,9 @@ def apply(decision: Decision, inp: PolicyInput, rule_decision: Optional[Decision
     ):
         # A job that finished with a non-finite loss is never silently accepted.
         r = _Reject("job completed with non-finite loss", Action.OBSERVE)
+    if isinstance(r, _Reject) and not fallback_to_rules:
+        extra.append(f"rejected {d.action.value}: {r.reason}; no fallback, safe stop {r.safe.value}")
+        r = _Accept(r.safe, None)
     if isinstance(r, _Reject):
         extra.append(f"rejected {d.action.value}: {r.reason}")
         if rule_decision is not None:

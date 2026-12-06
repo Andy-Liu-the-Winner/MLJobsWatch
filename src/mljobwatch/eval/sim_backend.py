@@ -99,6 +99,13 @@ class SimJob:
     cpu_s: dict[int, float] = field(default_factory=dict)
 
 
+def _batch(job: "SimJob", spec: "SimRunSpec") -> int:
+    try:
+        return int(job.env.get("BATCH_SIZE") or spec.batch_size)
+    except ValueError:
+        return spec.batch_size
+
+
 def iso(t: float) -> str:
     dt = datetime.datetime.fromtimestamp(t, datetime.timezone.utc)
     return dt.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
@@ -485,7 +492,8 @@ class SimCluster:
             self.events.append({"time": t + NODE_DOWN_AFTER_S, "type": "node_down", "node": node,
                                 "run_id": spec.run_id, "job_id": job.job_id})
             return True
-        if kind == "mem_overrun" and k == f.step and job.mem_gb < spec.mem_gb * OOM_NEED_FACTOR:
+        if kind == "mem_overrun" and k == f.step and job.mem_gb < spec.mem_gb * OOM_NEED_FACTOR \
+                and _batch(job, spec) > spec.batch_size // 2:  # more memory or a halved batch both fix it
             self._mark_injected(spec, t)
             job.max_rss_gb = float(job.mem_gb)
             self._log(job, spec, 0, t, f"slurmstepd: error: Detected 1 oom_kill event in StepId={job.job_id}.batch. "

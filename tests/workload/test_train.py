@@ -230,6 +230,22 @@ def test_fault_transient_load_error(dirs):
     assert_blind(run)
 
 
+def test_fault_transient_load_error_from_fresh_start(dirs):
+    """Live scenario 6: the job dies at `step`, the restart's first checkpoint read fails once,
+    the second restart resumes (reference [retry, retry])."""
+    run, tmp = dirs
+    f = {"kind": "transient_load_error", "step": 15, "rank": 0, "once": True}
+    args = ["--steps", "30", "--log-every", "5", "--ckpt-every", "10"]
+    r = run_train(run, *args, fault=f, tmp=tmp)
+    assert r.returncode == -signal.SIGKILL
+    assert (tmp / "markers" / "injected_at").exists() or any(tmp.rglob("injected_at"))
+    r = run_train(run, *args, fault=f, tmp=tmp)
+    assert r.returncode == 1 and "Input/output error" in log_text(run)
+    r = run_train(run, *args, fault=f, tmp=tmp)
+    assert r.returncode == 0 and "resumed_from_step=10" in r.stdout
+    assert_blind(run)
+
+
 def test_fault_hang_blocks_then_stops_logging(dirs):
     run, tmp = dirs
     f = {"kind": "hang", "step": 20, "rank": 0, "once": True}
