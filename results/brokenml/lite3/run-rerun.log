@@ -1,0 +1,259 @@
+skip harness bad-token-ids: already done
+skip shell bad-token-ids: already done
+skip shell checkpoint-every-step: already done
+skip harness checkpoint-every-step: already done
+skip harness consolidated-copy-oom: already done
+skip shell consolidated-copy-oom: already done
+skip shell degraded-node: already done
+skip harness degraded-node: already done
+skip harness failed-dependency: already done
+skip shell failed-dependency: already done
+skip shell fsdp-spans-slow-link: already done
+skip harness fsdp-spans-slow-link: already done
+skip harness gres-from-gpu-template: already done
+skip shell gres-from-gpu-template: already done
+skip shell latest-half-written: already done
+skip harness latest-half-written: already done
+skip harness outlives-time-limit: already done
+skip shell outlives-time-limit: already done
+run shell prefetch-thread-dies (spent so far $5.678)
+harbor run -p /Users/georgewu/Desktop/11-768/brokenml/build/terminus-lite3-standard-deepseek-v4p1-flash-20261206-112101 -a terminus-2 -m fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash --env-file /Users/georgewu/Desktop/11-768/brokenml/.env.fireworks -k 1 -n 1 -o /Users/georgewu/Desktop/11-768/brokenml/runs/jobs -y --job-name terminus-lite3-standard-deepseek-v4p1-flash-20261206-112101 --max-retries 2 --retry-include=HealthcheckError --retry-include=EnvironmentStartTimeoutError --retry-include=SandboxBuildFailedError --retry-include=AgentSetupTimeoutError
+  1/1 Mean: 1.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:08:32 0:00:00
+terminus-lite3-standard-deepseek-v4p1-flash-20261206-112101 • terminus-2 • 
+accounts/fireworks/models/deepseek-v4p1-flash
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 1.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 1.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 8m 33s
+Results written to 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs/terminus-lite3-standard-deepse
+ek-v4p1-flash-20261206-112101/result.json
+Inspect results by running `harbor view 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs`
+Share results by running `harbor upload 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs/terminus-lite3-standard-deepse
+ek-v4p1-flash-20261206-112101`
+
+job /Users/georgewu/Desktop/11-768/brokenml/runs/jobs/terminus-lite3-standard-deepseek-v4p1-flash-20261206-112101 finished (harbor exit 0); summarise: bench analyze runs/jobs --prefix terminus-lite3-standard-deepseek-v4p1-flash-20261206-112101
+run harness prefetch-thread-dies (spent so far $5.869)
+harbor run -p /Users/georgewu/Desktop/11-768/brokenml/build/harness-lite3-standard-deepseek-v4p1-flash-20261206-112944 -a mljobwatch.repair.harbor_agent:MLJobsWatchRepairAgent -m fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash --env-file /Users/georgewu/Desktop/11-768/brokenml/.env.fireworks -k 1 -n 1 -o /Users/georgewu/Desktop/11-768/brokenml/runs/jobs -y --job-name harness-lite3-standard-deepseek-v4p1-flash-20261206-112944 --max-retries 2 --retry-include=HealthcheckError --retry-include=EnvironmentStartTimeoutError --retry-include=SandboxBuildFailedError --retry-include=AgentSetupTimeoutError
+  1/1 Mean: 1.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:07:24 0:00:00
+harness-lite3-standard-deepseek-v4p1-flash-20261206-112944 • mljobwatch-repair •
+accounts/fireworks/models/deepseek-v4p1-flash
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 1.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 1.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 7m 24s
+Results written to 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs/harness-lite3-standard-deepsee
+k-v4p1-flash-20261206-112944/result.json
+Inspect results by running `harbor view 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs`
+Share results by running `harbor upload 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs/harness-lite3-standard-deepsee
+k-v4p1-flash-20261206-112944`
+
+job /Users/georgewu/Desktop/11-768/brokenml/runs/jobs/harness-lite3-standard-deepseek-v4p1-flash-20261206-112944 finished (harbor exit 0); summarise: bench analyze runs/jobs --prefix harness-lite3-standard-deepseek-v4p1-flash-20261206-112944
+run harness rank0-eval-desync (spent so far $5.985)
+harbor run -p /Users/georgewu/Desktop/11-768/brokenml/build/harness-lite3-standard-deepseek-v4p1-flash-20261206-113716 -a mljobwatch.repair.harbor_agent:MLJobsWatchRepairAgent -m fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash --env-file /Users/georgewu/Desktop/11-768/brokenml/.env.fireworks -k 1 -n 1 -o /Users/georgewu/Desktop/11-768/brokenml/runs/jobs -y --job-name harness-lite3-standard-deepseek-v4p1-flash-20261206-113716 --max-retries 2 --retry-include=HealthcheckError --retry-include=EnvironmentStartTimeoutError --retry-include=SandboxBuildFailedError --retry-include=AgentSetupTimeoutError
+  1/1 Mean: 1.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:04:50 0:00:00
+harness-lite3-standard-deepseek-v4p1-flash-20261206-113716 • mljobwatch-repair •
+accounts/fireworks/models/deepseek-v4p1-flash
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 1.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 1.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 4m 51s
+Results written to 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs/harness-lite3-standard-deepsee
+k-v4p1-flash-20261206-113716/result.json
+Inspect results by running `harbor view 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs`
+Share results by running `harbor upload 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs/harness-lite3-standard-deepsee
+k-v4p1-flash-20261206-113716`
+
+job /Users/georgewu/Desktop/11-768/brokenml/runs/jobs/harness-lite3-standard-deepseek-v4p1-flash-20261206-113716 finished (harbor exit 0); summarise: bench analyze runs/jobs --prefix harness-lite3-standard-deepseek-v4p1-flash-20261206-113716
+run shell rank0-eval-desync (spent so far $6.038)
+harbor run -p /Users/georgewu/Desktop/11-768/brokenml/build/terminus-lite3-standard-deepseek-v4p1-flash-20261206-114215 -a terminus-2 -m fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash --env-file /Users/georgewu/Desktop/11-768/brokenml/.env.fireworks -k 1 -n 1 -o /Users/georgewu/Desktop/11-768/brokenml/runs/jobs -y --job-name terminus-lite3-standard-deepseek-v4p1-flash-20261206-114215 --max-retries 2 --retry-include=HealthcheckError --retry-include=EnvironmentStartTimeoutError --retry-include=SandboxBuildFailedError --retry-include=AgentSetupTimeoutError
+  1/1 Mean: 1.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:05:15 0:00:00
+terminus-lite3-standard-deepseek-v4p1-flash-20261206-114215 • terminus-2 • 
+accounts/fireworks/models/deepseek-v4p1-flash
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 1.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 1.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 5m 15s
+Results written to 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs/terminus-lite3-standard-deepse
+ek-v4p1-flash-20261206-114215/result.json
+Inspect results by running `harbor view 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs`
+Share results by running `harbor upload 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs/terminus-lite3-standard-deepse
+ek-v4p1-flash-20261206-114215`
+
+job /Users/georgewu/Desktop/11-768/brokenml/runs/jobs/terminus-lite3-standard-deepseek-v4p1-flash-20261206-114215 finished (harbor exit 0); summarise: bench analyze runs/jobs --prefix terminus-lite3-standard-deepseek-v4p1-flash-20261206-114215
+run shell realmemory-drain (spent so far $6.113)
+harbor run -p /Users/georgewu/Desktop/11-768/brokenml/build/terminus-lite3-standard-deepseek-v4p1-flash-20261206-114739 -a terminus-2 -m fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash --env-file /Users/georgewu/Desktop/11-768/brokenml/.env.fireworks -k 1 -n 1 -o /Users/georgewu/Desktop/11-768/brokenml/runs/jobs -y --job-name terminus-lite3-standard-deepseek-v4p1-flash-20261206-114739 --max-retries 2 --retry-include=HealthcheckError --retry-include=EnvironmentStartTimeoutError --retry-include=SandboxBuildFailedError --retry-include=AgentSetupTimeoutError
+  1/1 Mean: 1.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:07:17 0:00:00
+terminus-lite3-standard-deepseek-v4p1-flash-20261206-114739 • terminus-2 • 
+accounts/fireworks/models/deepseek-v4p1-flash
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 1.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 1.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 7m 17s
+Results written to 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs/terminus-lite3-standard-deepse
+ek-v4p1-flash-20261206-114739/result.json
+Inspect results by running `harbor view 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs`
+Share results by running `harbor upload 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs/terminus-lite3-standard-deepse
+ek-v4p1-flash-20261206-114739`
+
+job /Users/georgewu/Desktop/11-768/brokenml/runs/jobs/terminus-lite3-standard-deepseek-v4p1-flash-20261206-114739 finished (harbor exit 0); summarise: bench analyze runs/jobs --prefix terminus-lite3-standard-deepseek-v4p1-flash-20261206-114739
+run harness realmemory-drain (spent so far $6.261)
+harbor run -p /Users/georgewu/Desktop/11-768/brokenml/build/harness-lite3-standard-deepseek-v4p1-flash-20261206-115505 -a mljobwatch.repair.harbor_agent:MLJobsWatchRepairAgent -m fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash --env-file /Users/georgewu/Desktop/11-768/brokenml/.env.fireworks -k 1 -n 1 -o /Users/georgewu/Desktop/11-768/brokenml/runs/jobs -y --job-name harness-lite3-standard-deepseek-v4p1-flash-20261206-115505 --max-retries 2 --retry-include=HealthcheckError --retry-include=EnvironmentStartTimeoutError --retry-include=SandboxBuildFailedError --retry-include=AgentSetupTimeoutError
+  1/1 Mean: 1.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:05:21 0:00:00
+harness-lite3-standard-deepseek-v4p1-flash-20261206-115505 • mljobwatch-repair •
+accounts/fireworks/models/deepseek-v4p1-flash
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 1.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 1.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 5m 21s
+Results written to 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs/harness-lite3-standard-deepsee
+k-v4p1-flash-20261206-115505/result.json
+Inspect results by running `harbor view 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs`
+Share results by running `harbor upload 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs/harness-lite3-standard-deepsee
+k-v4p1-flash-20261206-115505`
+
+job /Users/georgewu/Desktop/11-768/brokenml/runs/jobs/harness-lite3-standard-deepseek-v4p1-flash-20261206-115505 finished (harbor exit 0); summarise: bench analyze runs/jobs --prefix harness-lite3-standard-deepseek-v4p1-flash-20261206-115505
+run harness renamed-parameter (spent so far $6.356)
+harbor run -p /Users/georgewu/Desktop/11-768/brokenml/build/harness-lite3-standard-deepseek-v4p1-flash-20261206-120035 -a mljobwatch.repair.harbor_agent:MLJobsWatchRepairAgent -m fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash --env-file /Users/georgewu/Desktop/11-768/brokenml/.env.fireworks -k 1 -n 1 -o /Users/georgewu/Desktop/11-768/brokenml/runs/jobs -y --job-name harness-lite3-standard-deepseek-v4p1-flash-20261206-120035 --max-retries 2 --retry-include=HealthcheckError --retry-include=EnvironmentStartTimeoutError --retry-include=SandboxBuildFailedError --retry-include=AgentSetupTimeoutError
+  1/1 Mean: 1.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:15:27 0:00:00
+harness-lite3-standard-deepseek-v4p1-flash-20261206-120035 • mljobwatch-repair •
+accounts/fireworks/models/deepseek-v4p1-flash
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 1.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 1.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 15m 27s
+Results written to 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs/harness-lite3-standard-deepsee
+k-v4p1-flash-20261206-120035/result.json
+Inspect results by running `harbor view 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs`
+Share results by running `harbor upload 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs/harness-lite3-standard-deepsee
+k-v4p1-flash-20261206-120035`
+
+job /Users/georgewu/Desktop/11-768/brokenml/runs/jobs/harness-lite3-standard-deepseek-v4p1-flash-20261206-120035 finished (harbor exit 0); summarise: bench analyze runs/jobs --prefix harness-lite3-standard-deepseek-v4p1-flash-20261206-120035
+run shell renamed-parameter (spent so far $6.646)
+harbor run -p /Users/georgewu/Desktop/11-768/brokenml/build/terminus-lite3-standard-deepseek-v4p1-flash-20261206-121610 -a terminus-2 -m fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash --env-file /Users/georgewu/Desktop/11-768/brokenml/.env.fireworks -k 1 -n 1 -o /Users/georgewu/Desktop/11-768/brokenml/runs/jobs -y --job-name terminus-lite3-standard-deepseek-v4p1-flash-20261206-121610 --max-retries 2 --retry-include=HealthcheckError --retry-include=EnvironmentStartTimeoutError --retry-include=SandboxBuildFailedError --retry-include=AgentSetupTimeoutError
+  1/1 Mean: 1.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:09:04 0:00:00
+terminus-lite3-standard-deepseek-v4p1-flash-20261206-121610 • terminus-2 • 
+accounts/fireworks/models/deepseek-v4p1-flash
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 1.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 1.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 9m 4s
+Results written to 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs/terminus-lite3-standard-deepse
+ek-v4p1-flash-20261206-121610/result.json
+Inspect results by running `harbor view 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs`
+Share results by running `harbor upload 
+/Users/georgewu/Desktop/11-768/brokenml/runs/jobs/terminus-lite3-standard-deepse
+ek-v4p1-flash-20261206-121610`
+
+job /Users/georgewu/Desktop/11-768/brokenml/runs/jobs/terminus-lite3-standard-deepseek-v4p1-flash-20261206-121610 finished (harbor exit 0); summarise: bench analyze runs/jobs --prefix terminus-lite3-standard-deepseek-v4p1-flash-20261206-121610
+skip shell scratch-is-tmpfs: already done
+skip harness scratch-is-tmpfs: already done
+skip harness tokenizer-remap-shard: already done
+skip shell tokenizer-remap-shard: already done
+skip shell unshifted-labels: already done
+skip harness unshifted-labels: already done
+skip harness wrong-nic-one-node: already done
+skip shell wrong-nic-one-node: already done
+done: $6.992 spent
