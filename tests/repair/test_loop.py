@@ -91,7 +91,7 @@ class ScriptedLLM:
         self.seen: list[list] = []
 
     def complete(self, system, messages, tools, timeout_s=None):
-        self.seen.append(messages)
+        self.seen.append(list(messages))
         calls = self.turns.pop(0)
         return LLMResponse(text="", tool_calls=tuple(ToolCall(f"c{i}", n, a) for i, (n, a) in enumerate(calls)),
                            input_tokens=1000, output_tokens=100, model=self.model)
@@ -230,3 +230,55 @@ def test_tool_budget_warning(tmp_path):
     assert out.verified
     tool_msg = llm.seen[1][-1]
     assert "2 read-only tool calls left" in tool_msg["results"][-1]["content"]
+
+
+def _try(edits, hypothesis="The shuffle indexes one past the end of the shard."):
+    return ("try_fix", {"hypothesis": hypothesis, "edits": edits})
+
+
+def test_try_fix_shows_the_result_and_allows_a_second_step(tmp_path):
+    """The model tries a wrong fix, sees the failed checks, tries the right one, sees them pass, submits."""
+    ws = FakeWorkstation()
+    wrong = {"kind": "code_edit", "path": "/ops/src/trainer/data.py", "old_text": "def f(n):",
+             "new_text": "def f(n):  # checked"}
+    llm = ScriptedLLM([
+        [_try([wrong])],
+        [_try([FIX])],
+        [submit([], cites=[{"file": "try/2", "line": 1}])],
+    ])
+    h, out = run(ws, llm, tmp_path)
+    assert out.verified and out.stop_reason == "verified" and out.rounds == 1
+    assert out.tries == 2 and out.tries_passed == 1 and ws.fixed()
+    first = llm.seen[0][0]["content"]
+    assert "# Time limit" in first and "minutes for this round" in first
+    after_first = llm.seen[1][-1]["results"][0]["content"]
+    assert "Some checks FAILED" in after_first and "time left this round" in after_first
+    after_second = llm.seen[2][-1]["results"][0]["content"]
+    assert "ALL CHECKS PASSED" in after_second
+    assert ws.submitted == 2  # one job re-run per try_fix, none after the final decision
+    assert "# Analysis" in ws.files["/ops/ANALYSIS.md"]
+
+
+def test_try_fix_is_guard_checked(tmp_path):
+    ws = FakeWorkstation()
+    bad_steps = {"kind": "config_edit", "path": "/ops/jobs/train/train.yaml", "old_text": "steps: 500",
+                 "new_text": "steps: 100"}
+    llm = ScriptedLLM([
+        [_try([bad_steps])],
+        [_try([FIX])],
+        [submit([], cites=[{"file": "try/1", "line": 1}])],
+    ])
+    h, out = run(ws, llm, tmp_path)
+    assert "rejected by the guard" in llm.seen[1][-1]["results"][0]["content"]
+    assert "steps: 500" in ws.files["/ops/jobs/train/train.yaml"]
+    assert out.verified and out.tries == 1 and out.guard_rejections == 1
+
+
+def test_empty_decision_without_try_is_sent_back(tmp_path):
+    ws = FakeWorkstation()
+    llm = ScriptedLLM([
+        [submit([], cites=[{"file": "evidence/repo", "line": 1}])],
+        [submit([FIX], cites=[{"file": "evidence/repo", "line": 1}])],
+    ])
+    h, out = run(ws, llm, tmp_path)
+    assert out.guard_rejections == 1 and out.verified

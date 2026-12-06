@@ -1,9 +1,12 @@
 """The repair harness: collect -> decide -> guard -> act -> verify, in rounds.
 
 One round:
-1. decide: a fresh LLM conversation gets the task, the evidence bundle, earlier rounds and the
-   current `git diff` of /ops. It investigates with read-only tools (read_file, grep,
-   run_command) and calls submit_decision.
+1. decide: a fresh LLM conversation gets the task, the evidence bundle, earlier rounds, the
+   current `git diff` of /ops and its time limit. It investigates with read-only tools
+   (read_file, grep, run_command) and may call try_fix any number of times: the harness
+   guard-checks the edits, applies them, re-runs the job and returns the checks and logs to
+   the model in the same conversation, so it can fix in several steps. It ends the round with
+   submit_decision (its diagnosis; edits are optional once a try_fix has been made).
 2. guard: the edits are checked inside the same conversation; a rejected decision goes back
    to the model with the reasons (at most `guard_repairs` times). Citations must be grounded
    in something the model was shown.
@@ -31,7 +34,7 @@ from .commands import NODE_RE, Refused, check_command
 from .contract import Contract, parse_contract
 from .executor import Executor
 from .guard import Edit, GuardResult, check_edits, normalize_path, parse_edits
-from .prompt import SUBMIT_SPEC, SYSTEM_PROMPT, TOOLS
+from .prompt import SUBMIT_SPEC, SYSTEM_PROMPT, TOOLS, TRY_SPEC
 from .sources import Evidence, Section, collect_evidence
 from .verify import VerifyResult, run_and_verify
 
@@ -59,8 +62,10 @@ RETRYABLE = ("model stopped calling tools", "guard rejected every decision")
 class RepairConfig:
     budget_s: float = 1350.0  # Harbor gives the agent 1500 s; keep a margin
     max_rounds: int = 4
-    max_tool_calls: int = 60  # per round; the model often sends several calls per turn
-    decide_timeout_s: float = 480.0
+    max_tool_calls: int = 60  # read-only calls per round; the model often sends several per turn
+    decide_timeout_s: float = 1e9  # per round; the default lets one round use all the time left
+    max_tries: int = 12  # try_fix calls per trial
+    try_output_chars: int = 9000
     guard_repairs: int = 3
     tool_output_chars: int = 7000
     max_input_tokens: int = 3_000_000  # per trial; at $0.22/M that is $0.66 at most
@@ -90,6 +95,8 @@ class Outcome:
     llm_calls: int = 0
     tool_calls: int = 0
     guard_rejections: int = 0
+    tries: int = 0  # try_fix runs (edits applied and the job re-run, result shown to the model)
+    tries_passed: int = 0
     dead_rounds: int = 0  # rounds that ended with no usable decision
     edits_applied: int = 0
     code_edits: int = 0
@@ -125,6 +132,10 @@ class RepairHarness:
         self.out = Outcome()
         self.read_ranges: list[tuple[str, int, int]] = []
         self._cmd_n = 0
+        self.last_verify: Optional[VerifyResult] = None
+        self.applied_notes: list[str] = []
+        self.job = "train"
+        self.instruction = ""
 
     # ------------------------------------------------------------------ audit
 
@@ -147,11 +158,11 @@ class RepairHarness:
         code, ctext = await self.ex.run(f"cat /ops/jobs/{ev.job_name}/CONTRACT.md", 20)
         contract = parse_contract(ctext if code == 0 else "")
         self.audit("contract", contract=contract.__dict__)
+        self.job, self.instruction = ev.job_name, instruction
         history: list[str] = []
         last_diag: Optional[dict[str, Any]] = None
         applied_diag: Optional[dict[str, Any]] = None
-        last_verify: Optional[VerifyResult] = None
-        applied_notes: list[str] = []
+        applied_notes = self.applied_notes
         for rnd in range(1, self.cfg.max_rounds + 1):
             if end - self.clock() < self.cfg.verify_reserve_s + 60:
                 self.out.stop_reason = "time budget"
@@ -162,9 +173,13 @@ class RepairHarness:
             self.out.rounds = rnd
             decide_end = min(self.clock() + self.cfg.decide_timeout_s, end - self.cfg.verify_reserve_s)
             self.out.stop_reason = ""
+            tries_before = self.out.tries
             dec = await self._decide(instruction, ev, history, contract, pristine, decide_end, rnd)
             if dec is None:
                 self.out.stop_reason = self.out.stop_reason or "no decision"
+                if self.out.tries > tries_before:
+                    history.append(f"Round {rnd} ended ({self.out.stop_reason}) after {self.out.tries - tries_before} "
+                                   "try_fix runs; their edits are still applied (see the git diff).")
                 if self.out.stop_reason in RETRYABLE:
                     self.out.dead_rounds += 1
                     history.append(f"Round {rnd} ended without a usable decision ({self.out.stop_reason}); nothing "
@@ -177,6 +192,13 @@ class RepairHarness:
                 self.out.escalated = True
                 self.out.stop_reason = "escalated"
                 break
+            if not dec.edits:  # the fix was made with try_fix; keep /ops as it is
+                applied_diag = dec.payload
+                await self._write_analysis(dec.payload, applied_notes, self.last_verify, ev.job_name)
+                self.out.stop_reason = "submitted after try_fix"
+                if self.last_verify is not None and self.last_verify.ok:
+                    self.out.stop_reason = "verified"
+                break
             assert dec.guard is not None
             ok, note = await self._apply(dec)
             applied_notes += [f"{e.path}: {e.note}" for e in dec.edits if e.note]
@@ -188,7 +210,7 @@ class RepairHarness:
             await self._write_analysis(dec.payload, applied_notes, None, ev.job_name)
             vbudget = min(self.cfg.verify_cap_s, end - self.clock() - 30)
             vr = await run_and_verify(self.ex, contract, ev.job_name, instruction, dec.guard.cluster_changed, vbudget)
-            last_verify = vr
+            self.last_verify = vr
             self.audit("verify", round=rnd, ok=vr.ok, checks=[c.__dict__ for c in vr.checks],
                        job_ids=vr.job_ids, elapsed_s=vr.elapsed_s)
             await self._write_analysis(dec.payload, applied_notes, vr, ev.job_name)
@@ -205,6 +227,8 @@ class RepairHarness:
                 f"{vr.summary()}\nThe full output is in evidence/round{rnd} (cite it by line).")
         else:
             self.out.stop_reason = self.out.stop_reason or "round limit"
+        last_verify = self.last_verify
+        self.out.verified = bool(last_verify is not None and last_verify.ok)
         if last_diag is not None and (self.out.escalated or last_verify is None):
             # An escalation after an applied round keeps that round's analysis and adds the outcome.
             base = applied_diag if (self.out.escalated and applied_diag is not None) else last_diag
@@ -288,15 +312,22 @@ class RepairHarness:
 
     # ------------------------------------------------------------------ decide
 
-    def _user_message(self, instruction: str, ev: Evidence, history: list[str], diff: str, rnd: int) -> str:
-        parts = [
-            f"# Task (round {rnd} of at most {self.cfg.max_rounds})", instruction.strip(), "",
+    def _user_message(self, instruction: str, ev: Evidence, history: list[str], diff: str, rnd: int,
+                      deadline: Optional[float] = None) -> str:
+        parts = [f"# Task (round {rnd} of at most {self.cfg.max_rounds})", instruction.strip(), ""]
+        if deadline is not None:
+            mins = max(0.0, (deadline - self.clock()) / 60)
+            parts += ["# Time limit",
+                      f"You have {mins:.0f} minutes for this round. Then the harness stops you, and /ops is graded "
+                      "as it is at that moment (edits from try_fix stay applied). A try_fix re-runs the job and "
+                      "usually takes 1 to 3 minutes. Every tool result shows the time left.", ""]
+        parts += [
             "# Evidence collected by the harness (cite as evidence/<source>:<line>)", ev.render(), "",
         ]
         if history:
             parts += ["# Earlier rounds", *history, ""]
         parts += ["# Current `git diff` of /ops (your applied edits so far)", diff.strip() or "(no changes yet)", "",
-                  "Investigate as needed, then call submit_decision."]
+                  "Investigate as needed, test fixes with try_fix, then call submit_decision."]
         return "\n".join(parts)
 
     def _grounded(self, cites: Any, ev: Evidence) -> list[dict[str, Any]]:
@@ -340,8 +371,8 @@ class RepairHarness:
                       pristine: dict[str, str], deadline: float, rnd: int) -> Optional[Decision]:
         code, diff = await self.ex.run("git -C /ops diff 2>&1 | head -300", 20)
         messages: list[dict[str, Any]] = [
-            {"role": "user", "content": self._user_message(instruction, ev, history, diff, rnd)}]
-        specs = TOOLS + [SUBMIT_SPEC]
+            {"role": "user", "content": self._user_message(instruction, ev, history, diff, rnd, deadline)}]
+        specs = TOOLS + [TRY_SPEC, SUBMIT_SPEC]
         n_tools = 0
         repairs = 0
         nudges = 0
@@ -350,8 +381,8 @@ class RepairHarness:
                 self.out.stop_reason = "token cap"
                 return None
             try:
-                resp = await self._complete(messages, specs if n_tools < self.cfg.max_tool_calls else [SUBMIT_SPEC],
-                                            deadline)
+                offered = specs if n_tools < self.cfg.max_tool_calls else [TRY_SPEC, SUBMIT_SPEC]
+                resp = await self._complete(messages, offered, deadline)
             except TimeoutError:
                 self.out.stop_reason = "decision timeout"
                 return None
@@ -396,6 +427,10 @@ class RepairHarness:
                                                    "Fix it and call submit_decision again."})
                         repairs += 1
                     continue
+                if c.name == TRY_SPEC["name"]:
+                    text, is_err = await self._try_fix(args, contract, pristine, deadline, rnd)
+                    results.append({"id": c.id, "content": text, "is_error": is_err})
+                    continue
                 if n_tools >= self.cfg.max_tool_calls:
                     results.append({"id": c.id, "content": "tool budget for this round is used up; call "
                                                            "submit_decision now", "is_error": True})
@@ -406,9 +441,11 @@ class RepairHarness:
                 results.append({"id": c.id, "content": text, "is_error": is_err})
                 self.audit("tool", round=rnd, name=c.name, input=args, is_error=is_err, output=text[:1500])
             left = self.cfg.max_tool_calls - n_tools
-            if 0 < left <= 10 and results:
-                results[-1] = dict(results[-1], content=f"{results[-1]['content']}\n[{left} read-only tool calls "
-                                                         "left this round; then only submit_decision is offered]")
+            if results:
+                note = f"[time left this round: {max(0.0, (deadline - self.clock()) / 60):.1f} minutes"
+                if 0 < left <= 10:
+                    note += f"; {left} read-only tool calls left, then only try_fix and submit_decision"
+                results[-1] = dict(results[-1], content=f"{results[-1]['content']}\n{note}]")
             messages.append({"role": "tool", "results": results})
             if decided is not None:
                 return decided
@@ -432,6 +469,8 @@ class RepairHarness:
                           "or a file and line you read with read_file or grep)")
         if action == "escalate":
             return Decision("escalate", args, citations=cites), None
+        if not args.get("edits") and self.out.tries > 0:  # keep the edits made with try_fix
+            return Decision("edit_and_rerun", args, citations=cites), None
         edits, problems = parse_edits(args.get("edits"))
         if problems:
             return None, "\n".join(problems)
@@ -445,6 +484,55 @@ class RepairHarness:
         if not verdict.ok:
             return None, "\n".join(verdict.reasons)
         return Decision("edit_and_rerun", args, edits=edits, guard=verdict, citations=cites), None
+
+    # ------------------------------------------------------------------ try_fix
+
+    async def _try_fix(self, args: dict[str, Any], contract: Contract, pristine: dict[str, str],
+                       deadline: float, rnd: int) -> tuple[str, bool]:
+        """Guard-check and apply the edits, re-run the job, and return the result to the model.
+        The edits stay applied; the model undoes or changes them with another try_fix."""
+        if self.out.tries >= self.cfg.max_tries:
+            return f"try_fix limit reached ({self.cfg.max_tries} per task); call submit_decision", True
+        edits, problems = parse_edits(args.get("edits"))
+        if not problems and not edits:
+            problems = ["give at least one edit"]
+        if not problems:
+            rels = sorted({r for r in (normalize_path(e.path) for e in edits) if r is not None})
+            verdict = check_edits(edits, await self._read_current(rels), pristine, contract)
+            problems = [] if verdict.ok else list(verdict.reasons)
+        if problems:
+            self.out.guard_rejections += 1
+            self.audit("guard_reject", round=rnd, source="try_fix", reasons="\n".join(problems))
+            return "try_fix rejected by the guard; nothing was changed:\n" + "\n".join(problems), True
+        dec = Decision("edit_and_rerun", args, edits=edits, guard=verdict)
+        ok, note = await self._apply(dec)
+        if not ok:
+            return f"your edits failed the shell syntax check and were reverted:\n{note}", True
+        self.applied_notes += [f"{e.path}: {e.note}" for e in edits if e.note]
+        diag = str(args.get("hypothesis", "")).strip()
+        await self._write_analysis({"mechanism": diag, "principle": "", "evidence": "", "citations": []},
+                                   self.applied_notes, None, self.job)
+        vbudget = min(self.cfg.verify_cap_s, deadline - self.clock() - 20)
+        if vbudget < 60:
+            return "edits applied, but too little time is left to re-run the job; call submit_decision", False
+        vr = await run_and_verify(self.ex, contract, self.job, self.instruction, verdict.cluster_changed, vbudget)
+        self.last_verify = vr
+        self.out.tries += 1
+        self.out.tries_passed += int(vr.ok)
+        self.audit("try", round=rnd, n=self.out.tries, ok=vr.ok, files=list(verdict.files),
+                   checks=[c.__dict__ for c in vr.checks], job_ids=vr.job_ids, elapsed_s=vr.elapsed_s)
+        vfile = f"try/{self.out.tries}"
+        lines = f"{vr.summary()}\n\n{vr.evidence}".splitlines()
+        self.read_ranges.append((vfile, 1, len(lines)))
+        body = "\n".join(f"{i:4d}| {line}" for i, line in enumerate(lines, 1))
+        head = ("ALL CHECKS PASSED. Your edits stay applied. Call submit_decision with your diagnosis "
+                "(edits can be empty) to finish." if vr.ok else
+                "Some checks FAILED. Your edits stay applied: change or undo them with another try_fix "
+                "(swap old_text and new_text to undo).")
+        n = self.cfg.try_output_chars
+        if len(body) > n:
+            body = body[: n // 2] + f"\n[... {len(body) - n} characters cut ...]\n" + body[-n // 2:]
+        return f"{head}\nJob re-run in {vr.elapsed_s:.0f} s. Result (cite as {vfile}:<line>):\n{body}", False
 
     # ------------------------------------------------------------------ tools
 

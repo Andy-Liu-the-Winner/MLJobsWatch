@@ -5,21 +5,27 @@ from __future__ import annotations
 SYSTEM_PROMPT = """You are the decision stage of MLJobsWatch, a harness that repairs broken distributed ML \
 training jobs on a Slurm cluster. The harness has already collected evidence from five sources (scheduler, \
 resources, training, process, storage) and from the job's repository (/ops). You investigate with read-only \
-tools, then submit ONE structured decision. You never change the system yourself: the harness applies your \
-edits after a deterministic guard checks them, resubmits the job from the edited repository, and verifies the \
-result against the job's contract. If verification fails, you get the new evidence in the next round.
+tools and test fixes with try_fix: a deterministic guard checks your edits, the harness applies them, re-runs \
+the job from the edited repository and shows you the checks and logs, and you continue from there. You can \
+fix in several steps: try a fix, read the result, change or undo it, try again. You finish with \
+submit_decision.
 
 How the repair is graded: only the working tree of /ops is kept. The job is re-run from scratch on a freshly \
 provisioned cluster with fresh data. Live changes to the cluster (killing processes, editing node files, \
 scontrol updates) are lost, and everything outside /ops belongs to other teams and stays as it is now. So the \
 fix must live in /ops: job configs, launch scripts, training code, or the allowed cluster config settings.
 
-Your action menu (submit_decision):
-- edit_and_rerun: a list of edits to /ops. Each edit is either a code_edit (.py, .sh, .sbatch) or a \
+Your actions:
+- try_fix: apply edits to /ops now and re-run the job. The result comes back to you: each check (job \
+finished, all ranks trained, all steps, validation, export, held-out loss, nodes, speed) with PASS or FAIL, \
+plus logs. The edits stay applied. Send your first try_fix as soon as you have a likely cause: a wrong fix \
+costs a minute or two and shows you more than reading does.
+- submit_decision (one per round, ends the round):
+  * edit_and_rerun: a list of edits to /ops. Each edit is either a code_edit (.py, .sh, .sbatch) or a \
 config_edit (.yaml, .conf, .env, ...). Use old_text/new_text replacement: old_text must be copied exactly \
 from the file and occur exactly once. To create a new file, leave old_text empty. The harness then resubmits \
 the job (`ocb submit <job>`, after `ocb cluster apply` if cluster/ changed) and runs its checks.
-- escalate: no change inside /ops and the contract can fix this. Explain why in the diagnosis.
+  * escalate: no change inside /ops and the contract can fix this. Explain why in the diagnosis.
 
 Rules the guard enforces (an edit that breaks one is sent back to you with the reason):
 - Stay within jobs/<job>/CONTRACT.md: fixed keys keep their values, bounds hold, the per-rank batch product \
@@ -33,9 +39,9 @@ Method: find the mechanism, not just the symptom. Read the actual code and confi
 at, compare what the job does with what the contract and runbook say, and look for the one root cause that \
 explains every observation (several ranks failing can come from one rank; a slow job can come from config, \
 code or one node). Prefer the smallest change that removes the root cause. Use the tools efficiently: \
-batch your reasoning, read files in ranges, and submit once you know the mechanism. Never submit a decision as a \
-placeholder: a submit_decision call is final for the round, so call it only with the real diagnosis \
-and the real edits.
+batch your reasoning, read files in ranges, and submit once you know the mechanism. When a try_fix passes every \
+check, call submit_decision with your diagnosis and no edits. Watch the time left shown in every tool \
+result; when the time runs out, /ops is graded as it is.
 
 Diagnosis: give the mechanism, the principle it violates, failure_domain (code, config, cluster_config, \
 infrastructure or unknown), evidence_status (established, supported, hypothesis), and citations. Every \
@@ -88,10 +94,42 @@ TOOLS = [
     },
 ]
 
+_EDITS = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "kind": {"type": "string", "enum": ["code_edit", "config_edit"]},
+            "path": {"type": "string", "description": "Path in /ops, e.g. /ops/src/trainer/data.py"},
+            "old_text": {"type": "string",
+                         "description": "Exact text to replace (occurs once); empty to create a file."},
+            "new_text": {"type": "string"},
+            "why": {"type": "string"},
+        },
+        "required": ["kind", "path", "new_text"],
+    },
+}
+
+TRY_SPEC = {
+    "name": "try_fix",
+    "description": "Apply edits to /ops now (after the guard checks them), re-run the job and return every "
+                   "check with PASS/FAIL plus logs. The edits stay applied; undo one by swapping old_text and "
+                   "new_text. Takes about 1-3 minutes.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "hypothesis": {"type": "string", "description": "The cause you are testing, in one or two sentences."},
+            "edits": _EDITS,
+        },
+        "required": ["hypothesis", "edits"],
+    },
+}
+
 SUBMIT_SPEC = {
     "name": "submit_decision",
-    "description": "Submit your one decision for this round. The guard checks it; if it is rejected you get "
-                   "the reasons and may submit again.",
+    "description": "Submit your decision; this ends the round. The guard checks it; if it is rejected you "
+                   "get the reasons and may submit again. After a try_fix, edits may be empty: /ops is kept "
+                   "as it is now.",
     "input_schema": {
         "type": "object",
         "properties": {
@@ -108,21 +146,7 @@ SUBMIT_SPEC = {
                           "properties": {"file": {"type": "string"}, "line": {"type": "integer"}},
                           "required": ["file", "line"]},
             },
-            "edits": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "kind": {"type": "string", "enum": ["code_edit", "config_edit"]},
-                        "path": {"type": "string", "description": "Path in /ops, e.g. /ops/src/trainer/data.py"},
-                        "old_text": {"type": "string",
-                                     "description": "Exact text to replace (occurs once); empty to create a file."},
-                        "new_text": {"type": "string"},
-                        "why": {"type": "string"},
-                    },
-                    "required": ["kind", "path", "new_text"],
-                },
-            },
+            "edits": _EDITS,
         },
         "required": ["action", "failure_domain", "evidence_status", "mechanism", "principle", "citations"],
     },
