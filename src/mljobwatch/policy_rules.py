@@ -118,10 +118,17 @@ def plan_clean_checkpoint(inp: PolicyInput) -> Optional[Fix]:
 
 def plan_exclude_node(inp: PolicyInput) -> Optional[Fix]:
     """Nodes common to the trailing run of failing attempts (current included), when at
-    least two attempts share one and it is not already excluded."""
+    least two attempts share one and it is not already excluded. Failures of OTHER runs on
+    the same node (a `shared_node_failure` finding) count as that second attempt, so a node
+    that breaks several runs at once is excluded on the first failure."""
     if FixKind.EXCLUDE_NODE not in inp.run.allowed_fixes:
         return None
     ev = inp.evidence
+    shared = _finding(inp, "shared_node_failure")
+    if shared is not None:
+        nodes = (set(shared.entities) & set(ev.job.node_list)) - excluded_nodes(inp.history)
+        if nodes:
+            return Fix(FixKind.EXCLUDE_NODE, ",".join(sorted(nodes)))
     common = set(ev.job.node_list)
     n = 1
     for a in reversed(inp.history):
@@ -217,6 +224,13 @@ class RulePolicy:
                        f"{inp.evidence.last_finite_step}); resuming from {fix.value}." if fix else ""),
                     fix=fix,
                 )
+            slow = _finding(inp, "slowdown")
+            if slow:
+                # A slow job still makes progress: report it, do not interrupt it.
+                return self._decision(
+                    inp, "slowdown", Action.OBSERVE, D.UNKNOWN, O.UNKNOWN, S.SUPPORTED,
+                    f"Job is running but slower than its own baseline: {slow.detail}.", cite=False,
+                )
             return self._decision(
                 inp, "running_ok", Action.OBSERVE, D.UNKNOWN, O.UNKNOWN, S.HYPOTHESIS,
                 "Job is running without detector findings.",
@@ -253,11 +267,18 @@ class RulePolicy:
                 fix = plan_more_walltime(inp)
                 if fix is not None:
                     rule = "timeout_no_progress"
+            why = f"Slurm reported {state}."
+            if state == "NODE_FAIL" and _finding(inp, "shared_node_failure") is not None:
+                # The node also broke other runs (or a trigger reported it): retry without it.
+                fix = plan_exclude_node(inp)
+                if fix is not None:
+                    rule = "node_fail_shared"
+                    why += f" Other runs failed on node(s) {fix.value} too: {_finding(inp, 'shared_node_failure').detail}."
             return self._decision(
                 inp, rule,
                 Action.RETRY_WITH_CHANGE if fix else Action.RETRY,
                 D.INFRASTRUCTURE, O.MAY_RECOVER, S.ESTABLISHED,
-                f"Slurm reported {state}.", fix=fix,
+                why, fix=fix,
             )
 
         # 7. out of memory
@@ -293,7 +314,10 @@ class RulePolicy:
             return self._decision(
                 inp, "exclude_node", Action.RETRY_WITH_CHANGE, D.INFRASTRUCTURE,
                 O.MAY_RECOVER, S.SUPPORTED,
-                f"Consecutive failures share node(s) {fix.value}.", fix=fix,
+                (f"Other runs failed on node(s) {fix.value} too: {_finding(inp, 'shared_node_failure').detail}."
+                 if _finding(inp, "shared_node_failure") is not None
+                 and set(fix.value.split(",")) <= set(_finding(inp, "shared_node_failure").entities)
+                 else f"Consecutive failures share node(s) {fix.value}."), fix=fix,
             )
 
         # 10. anything else

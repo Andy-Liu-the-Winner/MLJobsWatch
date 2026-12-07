@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from datetime import datetime
@@ -209,8 +210,11 @@ class RealSlurm(SlurmClient):
         self.timeout_s = timeout_s
         self._runner = runner
         self._sbatch = sbatch_path
+        self.calls: dict[str, int] = {}  # Slurm commands run, by name (controller load, E2)
 
     def _run(self, argv: Sequence[str]) -> tuple[int, str, str]:
+        name = os.path.basename(str(argv[0])) if argv else "?"
+        self.calls[name] = self.calls.get(name, 0) + 1
         try:
             rc, out, err = self._runner(argv, self.timeout_s)
         except subprocess.TimeoutExpired as e:

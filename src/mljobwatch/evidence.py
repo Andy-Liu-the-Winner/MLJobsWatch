@@ -133,6 +133,28 @@ def _trim(excerpts: list[LogExcerpt]) -> list[LogExcerpt]:
     return out
 
 
+SKIP_WARMUP_INTERVALS = 2  # the first intervals of an attempt include start-up and compilation
+
+
+def step_times(points: list[MetricPoint], window: int) -> tuple[Optional[float], Optional[float]]:
+    """(baseline, recent) median seconds per step of this attempt: the first `window` intervals
+    after warm-up, and the newest `window`. None until both windows are full and do not overlap."""
+    rates: list[float] = []
+    for a, b in zip(points, points[1:]):
+        if b.step > a.step and b.wall_time >= a.wall_time:
+            rates.append((b.wall_time - a.wall_time) / (b.step - a.step))
+    rates = rates[SKIP_WARMUP_INTERVALS:]
+    if window < 1 or len(rates) < 2 * window:
+        return None, None
+
+    def median(xs: list[float]) -> float:
+        s = sorted(xs)
+        n = len(s)
+        return s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2
+
+    return median(rates[:window]), median(rates[-window:])
+
+
 def build_evidence(run: RunConfig, attempt: int, job: SlurmJobInfo,
                    observed_at: float) -> EvidenceRecord:
     # ---- metrics (only points written by this attempt)
@@ -159,6 +181,7 @@ def build_evidence(run: RunConfig, attempt: int, job: SlurmJobInfo,
             break
         streak += 1
     last_finite = next((p.step for p in reversed(points) if p.finite), None)
+    baseline_s, recent_s = step_times(points, run.slowdown_window)
 
     # ---- checkpoints
     ckpts = read_manifest(run.manifest_path)
@@ -215,4 +238,5 @@ def build_evidence(run: RunConfig, attempt: int, job: SlurmJobInfo,
         checkpoints=tuple(ckpts), loss_tail=loss_tail, nonfinite_streak=streak,
         seconds_since_last_metric=seconds_since, gpu_util=gpu_util,
         first_failing_rank=first_rank, excerpts=tuple(excerpts),
-        fingerprint=fp.derive(excerpts, job), last_finite_step=last_finite)
+        fingerprint=fp.derive(excerpts, job), last_finite_step=last_finite,
+        step_time_baseline_s=baseline_s, step_time_recent_s=recent_s)

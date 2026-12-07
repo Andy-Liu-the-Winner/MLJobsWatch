@@ -5,11 +5,12 @@ from __future__ import annotations
 import dataclasses
 import fcntl
 import os
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional, Sequence
 
-from . import actions, audit, incidents, verify
+from . import actions, audit, fleet as fleet_mod, incidents, verify
 from .sources import external
 from .sources.hub import ObservationHub, RunObservation, default_hub
 from .state import RunState, StateError, atomic_write_text, load_state
@@ -79,6 +80,8 @@ class PassReport:
     errors: list[str] = field(default_factory=list)
     llm_fallbacks: list[str] = field(default_factory=list)  # "run_id: reason" per fallback decision
     heartbeat_written: bool = False
+    suspect_nodes: dict[str, str] = field(default_factory=dict)  # node -> why (failures across runs, triggers)
+    slurm_calls: dict[str, int] = field(default_factory=dict)  # Slurm commands this pass ran, by name
 
     @property
     def exit_code(self) -> int:
@@ -152,7 +155,11 @@ def run_pass(
         if only is not None:
             wanted = set(only)
             runs = [r for r in runs if r.run_id in wanted]
-        return _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_submitted, intent_grace_s, cancel_stale_s, hub)
+        before = dict(getattr(slurm, "calls", {}) or {})
+        rep = _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_submitted, intent_grace_s, cancel_stale_s, hub)
+        after = dict(getattr(slurm, "calls", {}) or {})
+        rep.slurm_calls = {k: v - before.get(k, 0) for k, v in sorted(after.items()) if v - before.get(k, 0)}
+        return rep
     finally:
         fcntl.flock(lock, fcntl.LOCK_UN)
         lock.close()
@@ -174,6 +181,9 @@ def _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_s
     report = PassReport()
     work: list[_Work] = []
     active = 0
+    fleet = fleet_mod.load(state_dir)
+    fleet_mod.take_node_events(state_dir, fleet)
+    fleet.prune(now)
     try:
         hub.begin_pass(_peek_job_ids(runs, state_dir), now)
     except Exception as e:  # sources must never stop a pass; jobs fall back to slurm.query
@@ -182,7 +192,7 @@ def _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_s
         rr = RunReport(run.run_id)
         report.runs.append(rr)
         try:
-            w, is_active = _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s, hub)
+            w, is_active = _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s, hub, fleet)
         except SlurmUnavailable as e:
             _degrade(report, rr, f"slurm unavailable ({e})")
             continue
@@ -193,6 +203,17 @@ def _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_s
         active += int(is_active)
         if w is not None:
             work.append(w)
+
+    # Every run's failures are recorded now; refresh the cross-run finding of each pending decision,
+    # so a run observed early in the pass also sees failures of runs observed after it.
+    for w in work:
+        ev = w.evidence
+        if ev is None or not ev.job.node_list or ev.job.phase is JobPhase.PENDING:
+            continue
+        kind = _node_failure_kind(ev.job, ev, w.findings)
+        shared = fleet.finding_for(ev.job.node_list, now, events_only=kind is None)
+        rest = tuple(f for f in w.findings if f.name != "shared_node_failure")
+        w.findings = rest + ((shared,) if shared is not None else ())
 
     def order(w: _Work):
         fa = w.state.failure_at
@@ -217,6 +238,11 @@ def _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_s
         hub.end_pass()
     except Exception as e:
         report.errors.append(f"observation hub: {type(e).__name__}: {e}")
+    report.suspect_nodes = fleet.suspects(now)
+    try:
+        fleet_mod.save(state_dir, fleet)
+    except OSError as e:
+        report.errors.append(f"fleet record: {e}")
     if not report.degraded:
         atomic_write_text(os.path.join(state_dir, HEARTBEAT), f"{now}\n")
         report.heartbeat_written = True
@@ -226,7 +252,40 @@ def _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_s
 # --------------------------------------------------------------------------- observe
 
 
-def _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s=actions.CANCEL_STALE_S, hub=None):
+# A failure counts against its nodes only when it looks like the machine, not the code: a code
+# exception or a corrupt checkpoint in two runs that happen to share a node says nothing about it.
+_NODE_ERROR = re.compile(r"nccl|gloo|cuda error|cudnn|ecc|xid|uncorrectable|illegal memory|bus error|"
+                         r"connection (?:reset|refused|closed)|broken pipe|socket|no route to host|"
+                         r"input/output error|hardware", re.I)
+
+
+def _node_failure_kind(info, ev, findings) -> Optional[str]:
+    # A stall is not counted: hangs come from code (a deadlock, a slow collective) as often as
+    # from a node, and two unrelated hangs on a shared node would wrongly implicate it.
+    if info.phase is JobPhase.TERMINAL and info.state == "NODE_FAIL":
+        return "node_fail"
+    root = ev.fingerprint.root if ev is not None else None
+    if info.phase is JobPhase.TERMINAL and info.state not in ("COMPLETED", "TIMEOUT", "PREEMPTED", "CANCELLED") \
+            and root and _NODE_ERROR.search(root):
+        return "node_error"
+    return None
+
+
+def _fleet_finding(fleet, run, info, ev, findings, now):
+    """Record this run's node-like failure on its nodes; return a shared_node_failure finding when
+    a node it ran on is suspect (node-like failures in several runs, or a Slurm trigger said so)."""
+    if fleet is None or not info.node_list or info.phase is JobPhase.PENDING:
+        return None
+    kind = _node_failure_kind(info, ev, findings)
+    if kind:
+        fleet.record_failure(run.run_id, info.node_list, kind, now)
+    # Other runs' failures only explain this run's trouble when its own failure looks like the
+    # node too; a Slurm trigger's word about the node always counts.
+    return fleet.finding_for(info.node_list, now, events_only=kind is None)
+
+
+def _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s=actions.CANCEL_STALE_S, hub=None,
+             fleet=None):
     """Load state, resolve intents, query Slurm, build evidence, verify. Returns
     (work item or None, whether the run has an active monitor-submitted job)."""
     try:
@@ -275,6 +334,9 @@ def _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s=a
     ev = deps.build_evidence(run, st.attempt, info, now)
     history = tuple(st.attempts)
     findings = deps.run_detectors(ev, history, run, now)
+    shared = _fleet_finding(fleet, run, info, ev, findings, now)
+    if shared is not None:
+        findings = tuple(findings) + (shared,)
     budget = deps.compute_budget(history, ev, run.budgets)
     st.last_heartbeat = now
     st.last_state = info.state

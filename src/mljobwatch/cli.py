@@ -1,4 +1,4 @@
-"""mljobwatch command line: pass, loop, status, register, resolve, alert.
+"""mljobwatch command line: pass, loop, status, register, resolve, alert, node-event, triggers.
 
 Exit codes for `pass`/`loop`: 0 clean, 1 degraded (Slurm blind, no heartbeat), 2 something
 escalated or needs a human this pass (takes precedence over 1).
@@ -101,6 +101,10 @@ def _print_report(rep: PassReport, out) -> None:
         print("ESCALATED: " + ", ".join(rep.escalated), file=out)
     if rep.attention:
         print("NEEDS ATTENTION: " + ", ".join(rep.attention), file=out)
+    for node, why in sorted(rep.suspect_nodes.items()):
+        print(f"suspect node {node}: {why}", file=out)
+    if rep.slurm_calls:
+        print("slurm calls: " + ", ".join(f"{k}={v}" for k, v in rep.slurm_calls.items()), file=out)
 
 
 def main(
@@ -141,6 +145,16 @@ def main(
     al.add_argument("--name", required=True, help="snake_case alert name, e.g. node_unhealthy")
     al.add_argument("--detail", default="")
     al.add_argument("--severity", choices=["info", "warning", "critical"], default="warning")
+    ne = sub.add_parser("node-event", help="record a node event (called by a Slurm trigger); the next pass "
+                                           "treats the node as suspect for an hour")
+    ne.add_argument("--state-dir", required=True)
+    ne.add_argument("--event", required=True, choices=["down", "drain", "fail"])
+    ne.add_argument("--nodes", required=True, help="node names or a Slurm hostlist, e.g. c[1-3],gpu7")
+    ne.add_argument("--detail", default="")
+    tg = sub.add_parser("triggers", help="print the shell lines that register Slurm triggers for node "
+                                         "down/drain/fail events (run them yourself as SlurmUser or root)")
+    tg.add_argument("--state-dir", required=True)
+    tg.add_argument("--mljobwatch", default="mljobwatch", help="path to the mljobwatch executable")
     args = ap.parse_args(argv)
 
     try:
@@ -173,6 +187,27 @@ def main(
                 print(f"error: {e}", file=sys.stderr)
                 return 3
             print(f"alert queued: {path}", file=out)
+            return 0
+        if args.cmd == "node-event":
+            from .fleet import post_node_event
+            from .slurm import expand_nodelist
+
+            try:
+                path = post_node_event(args.state_dir, expand_nodelist(args.nodes.replace(" ", ",")), args.event,
+                                       args.detail)
+            except ValueError as e:
+                print(f"error: {e}", file=sys.stderr)
+                return 3
+            print(f"node event queued: {path}", file=out)
+            return 0
+        if args.cmd == "triggers":
+            from .fleet import strigger_commands
+
+            print("# Register Slurm triggers that push node events into the monitor (no polling).", file=out)
+            print("# Review, then run as SlurmUser or root. `strigger --get` lists them.", file=out)
+            for line in strigger_commands(os.path.abspath(args.mljobwatch) if os.sep in args.mljobwatch
+                                          else args.mljobwatch, os.path.abspath(args.state_dir)):
+                print(line, file=out)
             return 0
         if args.cmd == "resolve":
             s = load_state(args.state_dir, args.run_id, create=False)

@@ -101,6 +101,18 @@ def run_detectors(
             )
         )
 
+    b, r = evidence.step_time_baseline_s, evidence.step_time_recent_s
+    if (job.phase == JobPhase.RUNNING and run.slowdown_pct > 0 and b and r
+            and r > b * (1 + run.slowdown_pct / 100)):
+        out.append(
+            Finding(
+                "slowdown",
+                Severity.WARNING,
+                f"steps take {r:.2f}s now against {b:.2f}s early in this attempt "
+                f"({(r / b - 1) * 100:.0f}% slower; limit {run.slowdown_pct}%)",
+            )
+        )
+
     if job.phase == JobPhase.PENDING and job.reason:
         blocked = DEFAULT_BLOCKED_PENDING_REASONS if blocked_reasons is None else blocked_reasons
         if _reason_key(job.reason) in blocked:
