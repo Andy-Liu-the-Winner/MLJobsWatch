@@ -100,6 +100,18 @@ class OpenAICompatClient:
             return {}
         return v if isinstance(v, dict) else {}
 
+    @staticmethod
+    def _reasoning(msg: Any) -> str:
+        """Hidden reasoning returned beside the content (`reasoning_content` on DeepSeek/Fireworks,
+        `reasoning` on some other servers); empty when the server returns none."""
+        for name in ("reasoning_content", "reasoning"):
+            v = getattr(msg, name, None)
+            if v is None:
+                v = (getattr(msg, "model_extra", None) or {}).get(name)
+            if isinstance(v, str) and v:
+                return v
+        return ""
+
     def complete(self, system: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]],
                  timeout_s: Optional[float] = None) -> LLMResponse:
         kwargs: dict[str, Any] = {}
@@ -128,5 +140,6 @@ class OpenAICompatClient:
             output_tokens=getattr(usage, "completion_tokens", 0) or 0,
             model=getattr(resp, "model", self.model) or self.model,
             stop_reason=getattr(choice, "finish_reason", "") or "",
+            reasoning=self._reasoning(msg),
             raw=None,  # chat messages are rebuilt from the neutral form on the next turn
         )

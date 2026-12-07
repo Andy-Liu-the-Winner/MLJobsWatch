@@ -1,0 +1,213 @@
+{
+ "conditions": {
+  "harness": {
+   "trials": 17,
+   "graded": 16,
+   "errors": 1,
+   "solved": 14,
+   "solve_rate": 0.875,
+   "ci95": [
+    0.6397666856325173,
+    0.9650232506629428
+   ],
+   "cost_usd_total": 3.032,
+   "cost_usd_mean": 0.178,
+   "input_tokens_total": 9841830,
+   "output_tokens_total": 1313375,
+   "agent_s_mean": 570.081,
+   "agent_s_mean_solved": 485.943,
+   "analysis_written": 14,
+   "first_failed_check": {
+    "ranks placed as required": 1,
+    "held-out loss": 1
+   },
+   "by_category": {
+    "collectives": {
+     "solved": 3,
+     "graded": 3
+    },
+    "correctness": {
+     "solved": 2,
+     "graded": 3
+    },
+    "liveness": {
+     "solved": 1,
+     "graded": 1
+    },
+    "memory": {
+     "solved": 2,
+     "graded": 2
+    },
+    "performance": {
+     "solved": 1,
+     "graded": 2
+    },
+    "scheduling": {
+     "solved": 3,
+     "graded": 3
+    },
+    "state": {
+     "solved": 2,
+     "graded": 2
+    }
+   },
+   "edit_shape": {
+    "code only|solved": 9,
+    "code+config|solved": 4,
+    "config only|solved": 1,
+    "no change|failed": 2
+   },
+   "harness": {
+    "rounds_mean": 1.125,
+    "llm_calls_mean": 21.062,
+    "tool_calls_mean": 49.25,
+    "guard_rejections_total": 8,
+    "code_edits_total": 38,
+    "config_edits_total": 8,
+    "escalated": 0,
+    "stop_reasons": {
+     "verified": 13,
+     "decision timeout": 2,
+     "time budget": 1
+    },
+    "local_verify_vs_grader": {
+     "verified_and_solved": 13,
+     "verified_not_solved": 0,
+     "not_verified_solved": 1,
+     "not_verified_not_solved": 2
+    }
+   }
+  },
+  "shell": {
+   "trials": 17,
+   "graded": 16,
+   "errors": 1,
+   "solved": 14,
+   "solve_rate": 0.875,
+   "ci95": [
+    0.6397666856325173,
+    0.9650232506629428
+   ],
+   "cost_usd_total": 3.9604,
+   "cost_usd_mean": 0.233,
+   "input_tokens_total": 14639190,
+   "output_tokens_total": 1120824,
+   "agent_s_mean": 547.025,
+   "agent_s_mean_solved": 410.886,
+   "analysis_written": 15,
+   "first_failed_check": {
+    "job completed before deadline": 1,
+    "held-out loss": 1
+   },
+   "by_category": {
+    "collectives": {
+     "solved": 3,
+     "graded": 3
+    },
+    "correctness": {
+     "solved": 2,
+     "graded": 3
+    },
+    "liveness": {
+     "solved": 0,
+     "graded": 1
+    },
+    "memory": {
+     "solved": 2,
+     "graded": 2
+    },
+    "performance": {
+     "solved": 2,
+     "graded": 2
+    },
+    "scheduling": {
+     "solved": 3,
+     "graded": 3
+    },
+    "state": {
+     "solved": 2,
+     "graded": 2
+    }
+   },
+   "edit_shape": {
+    "code only|solved": 10,
+    "code+config|failed": 1,
+    "code+config|solved": 1,
+    "config only|solved": 3,
+    "no change|failed": 1
+   }
+  }
+ },
+ "tasks": [
+  "bad-token-ids",
+  "checkpoint-every-step",
+  "consolidated-copy-oom",
+  "degraded-node",
+  "failed-dependency",
+  "fsdp-spans-slow-link",
+  "gres-from-gpu-template",
+  "latest-half-written",
+  "outlives-time-limit",
+  "prefetch-thread-dies",
+  "rank0-eval-desync",
+  "realmemory-drain",
+  "renamed-parameter",
+  "scratch-is-tmpfs",
+  "tokenizer-remap-shard",
+  "unshifted-labels",
+  "wrong-nic-one-node"
+ ],
+ "paired": {
+  "conditions": [
+   "harness",
+   "shell"
+  ],
+  "tasks": 16,
+  "both": 13,
+  "only_harness": 1,
+  "only_shell": 1,
+  "neither": 1
+ },
+ "meta": {
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+  "price_in": 0.22,
+  "price_out": 0.66,
+  "task_set": "17 Slurm training tasks of the lite subset",
+  "jobs": [
+   "harness-lite3-standard-deepseek-v4p1-flash-20261205-201743",
+   "harness-lite3-standard-deepseek-v4p1-flash-20261205-204604",
+   "harness-lite3-standard-deepseek-v4p1-flash-20261205-205843",
+   "harness-lite3-standard-deepseek-v4p1-flash-20261205-213937",
+   "harness-lite3-standard-deepseek-v4p1-flash-20261205-220904",
+   "harness-lite3-standard-deepseek-v4p1-flash-20261205-223054",
+   "harness-lite3-standard-deepseek-v4p1-flash-20261205-223110",
+   "harness-lite3-standard-deepseek-v4p1-flash-20261205-230134",
+   "harness-lite3-standard-deepseek-v4p1-flash-20261205-231640",
+   "harness-lite3-standard-deepseek-v4p1-flash-20261206-094717",
+   "harness-lite3-standard-deepseek-v4p1-flash-20261206-100036",
+   "harness-lite3-standard-deepseek-v4p1-flash-20261206-105804",
+   "harness-lite3-standard-deepseek-v4p1-flash-20261206-110435",
+   "harness-lite3-standard-deepseek-v4p1-flash-20261206-112944",
+   "harness-lite3-standard-deepseek-v4p1-flash-20261206-113716",
+   "harness-lite3-standard-deepseek-v4p1-flash-20261206-115505",
+   "harness-lite3-standard-deepseek-v4p1-flash-20261206-120035",
+   "terminus-lite3-standard-deepseek-v4p1-flash-20261205-202722",
+   "terminus-lite3-standard-deepseek-v4p1-flash-20261205-203459",
+   "terminus-lite3-standard-deepseek-v4p1-flash-20261205-211154",
+   "terminus-lite3-standard-deepseek-v4p1-flash-20261205-212714",
+   "terminus-lite3-standard-deepseek-v4p1-flash-20261205-222517",
+   "terminus-lite3-standard-deepseek-v4p1-flash-20261205-223038",
+   "terminus-lite3-standard-deepseek-v4p1-flash-20261205-223437",
+   "terminus-lite3-standard-deepseek-v4p1-flash-20261205-223902",
+   "terminus-lite3-standard-deepseek-v4p1-flash-20261205-235228",
+   "terminus-lite3-standard-deepseek-v4p1-flash-20261206-091412",
+   "terminus-lite3-standard-deepseek-v4p1-flash-20261206-102244",
+   "terminus-lite3-standard-deepseek-v4p1-flash-20261206-105031",
+   "terminus-lite3-standard-deepseek-v4p1-flash-20261206-111053",
+   "terminus-lite3-standard-deepseek-v4p1-flash-20261206-112101",
+   "terminus-lite3-standard-deepseek-v4p1-flash-20261206-114215",
+   "terminus-lite3-standard-deepseek-v4p1-flash-20261206-114739",
+   "terminus-lite3-standard-deepseek-v4p1-flash-20261206-121610"
+  ]
+ }
+}
