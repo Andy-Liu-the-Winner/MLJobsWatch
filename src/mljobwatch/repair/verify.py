@@ -13,7 +13,10 @@ The checks follow what the contract says the grader enforces, measured on the li
 
 The watcher also stops early: a running job whose step does not move for `stall_s` gets a
 stack dump (`ocb dump`) and is cancelled; a job pending for a reason that waiting will not
-clear is cancelled. Either way the evidence goes back to the LLM for the next round.
+clear is cancelled. With `fail_fast`, it also stops a job as soon as it is clearly broken: a
+rank printed a Python traceback and training has not moved for `crash_grace_s` since (other
+ranks usually hang in a collective after one dies), or the loss was non-finite in at least
+`nonfinite_min` records. Either way the evidence goes back to the LLM.
 """
 
 from __future__ import annotations
@@ -128,6 +131,21 @@ async def _last_step(ex: Executor, jid: str) -> Optional[int]:
     return int(out) if out.isdigit() else None
 
 
+async def _broken(ex: Executor, running: list[str], nonfinite_min: int = 3) -> Optional[tuple[str, str]]:
+    """("nonfinite", detail) or ("traceback", job id) for the first clearly broken running job."""
+    for j in running:
+        code, out = await ex.run(
+            f"cat /shared/metrics/{j}/rank*.jsonl 2>/dev/null | grep -cE '\"loss\": *(NaN|-?Infinity)'", 15)
+        n = out.strip()
+        if n.isdigit() and int(n) >= nonfinite_min:
+            return "nonfinite", f"job {j} logged a non-finite loss in {n} records"
+        code, out = await ex.run(f"ocb logs {j} 2>&1 | grep -c '^Traceback'", 30)
+        n = out.strip()
+        if n.isdigit() and int(n) > 0:
+            return "traceback", j
+    return None
+
+
 async def run_and_verify(
     ex: Executor,
     contract: Contract,
@@ -136,6 +154,9 @@ async def run_and_verify(
     cluster_changed: bool,
     time_budget_s: float,
     stall_s: float = 90,
+    fail_fast: bool = True,
+    crash_grace_s: float = 20,
+    nonfinite_min: int = 3,
 ) -> VerifyResult:
     res = VerifyResult(ok=False)
     ev: list[str] = []
@@ -173,6 +194,7 @@ async def run_and_verify(
     deadline = t_submit + max(60.0, time_budget_s)
     last_step, last_move = None, time.monotonic()
     pending_since: Optional[float] = None
+    crash_seen: Optional[float] = None
     stopped = ""
     while True:
         states = await _job_states(ex, ids)
@@ -189,7 +211,19 @@ async def run_and_verify(
             step = await _last_step(ex, running[-1])
             if step != last_step:
                 last_step, last_move = step, now
-            elif now - last_move > stall_s:
+            broken = await _broken(ex, running, nonfinite_min) if fail_fast else None
+            if broken and broken[0] == "nonfinite":
+                stopped = f"stopped early: {broken[1]}"
+                break
+            if broken and broken[0] == "traceback":
+                crash_seen = crash_seen or now
+                if now - max(crash_seen, last_move) > crash_grace_s:
+                    await log(f"traceback in job {broken[1]}",
+                              f"ocb logs {broken[1]} 2>&1 | grep -n -B2 -A20 '^Traceback' | head -60", 60, 4000)
+                    stopped = (f"stopped early: job {broken[1]} printed a traceback and training has not moved "
+                               f"for {crash_grace_s:.0f}s (last step {last_step})")
+                    break
+            if step == last_step and now - last_move > stall_s:
                 await log(f"ocb dump {running[-1]} (no progress for {stall_s:.0f}s)", f"ocb dump {running[-1]}",
                           120, 6000)
                 stopped = f"job {running[-1]} made no progress for {stall_s:.0f}s (last step {last_step})"

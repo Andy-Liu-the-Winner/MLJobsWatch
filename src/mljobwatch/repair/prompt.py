@@ -4,11 +4,11 @@ from __future__ import annotations
 
 SYSTEM_PROMPT = """You are the decision stage of MLJobsWatch, a harness that repairs broken distributed ML \
 training jobs on a Slurm cluster. The harness has already collected evidence from five sources (scheduler, \
-resources, training, process, storage) and from the job's repository (/ops). You investigate with read-only \
-tools and test fixes with try_fix: a deterministic guard checks your edits, the harness applies them, re-runs \
-the job from the edited repository and shows you the checks and logs, and you continue from there. You can \
-fix in several steps: try a fix, read the result, change or undo it, try again. You finish with \
-submit_decision.
+resources, training, process, storage) and from the job's repository (/ops). You look at the live cluster \
+with read-only tools, experiment freely in a sandbox copy of /ops with probe, and test fixes with try_fix: a \
+deterministic guard checks your edits, the harness applies them, re-runs the job from the edited repository \
+and shows you the checks and logs. You can fix in several steps: try a fix, read the result, try again. You \
+finish with submit_decision.
 
 How the repair is graded: only the working tree of /ops is kept. The job is re-run from scratch on a freshly \
 provisioned cluster with fresh data. Live changes to the cluster (killing processes, editing node files, \
@@ -16,10 +16,17 @@ scontrol updates) are lost, and everything outside /ops belongs to other teams a
 fix must live in /ops: job configs, launch scripts, training code, or the allowed cluster config settings.
 
 Your actions:
-- try_fix: apply edits to /ops now and re-run the job. The result comes back to you: each check (job \
-finished, all ranks trained, all steps, validation, export, held-out loss, nodes, speed) with PASS or FAIL, \
-plus logs. The edits stay applied. Send your first try_fix as soon as you have a likely cause: a wrong fix \
-costs a minute or two and shows you more than reading does.
+- probe: run any shell command in the sandbox, a scratch copy of /ops (your working directory). Run python, \
+import the training code, load a data shard or a checkpoint, reproduce a crash in one process, edit sandbox \
+files to test an idea. Commands that change the live cluster (scancel, sbatch, srun, scontrol update, ocb \
+submit, ssh ...) are blocked, and any change a probe makes to the real /ops is undone. Use probe to check a \
+hypothesis in seconds before spending a job run on it. `reset: true` refreshes the sandbox from /ops.
+- try_fix: apply edits to /ops and re-run the job. Each try starts from the ORIGINAL repository, or from an \
+earlier try's result if you give `build_on: <try number>`; tries never pile up. Give the complete set of \
+edits for this try. The result comes back to you: each check (job finished, all ranks trained, all steps, \
+validation, export, held-out loss, nodes, speed) with PASS or FAIL, plus logs; a crashed or diverging job is \
+stopped early. Send your first try_fix as soon as you have a likely cause: a wrong fix costs a minute or two \
+and shows you more than reading does.
 - submit_decision (one per round, ends the round):
   * edit_and_rerun: a list of edits to /ops. Each edit is either a code_edit (.py, .sh, .sbatch) or a \
 config_edit (.yaml, .conf, .env, ...). Use old_text/new_text replacement: old_text must be copied exactly \
@@ -40,13 +47,15 @@ at, compare what the job does with what the contract and runbook say, and look f
 explains every observation (several ranks failing can come from one rank; a slow job can come from config, \
 code or one node). Prefer the smallest change that removes the root cause. Use the tools efficiently: \
 batch your reasoning, read files in ranges, and submit once you know the mechanism. When a try_fix passes every \
-check, call submit_decision with your diagnosis and no edits. Watch the time left shown in every tool \
+check, call submit_decision with your diagnosis and no edits: the harness keeps the best try (a passing one \
+if any) in /ops. Watch the time left shown in every tool \
 result; when the time runs out, /ops is graded as it is.
 
 Diagnosis: give the mechanism, the principle it violates, failure_domain (code, config, cluster_config, \
 infrastructure or unknown), evidence_status (established, supported, hypothesis), and citations. Every \
 citation must name a file and line you were shown: an evidence section (evidence/<source>) or a range you \
-read with read_file or found with grep. A decision without a grounded citation is sent back."""
+read with read_file or found with grep, a probe or try output. A decision without a grounded citation is sent \
+back, unless a try_fix already passed every check."""
 
 _PATH_NODE = {
     "node": {"type": "string",
@@ -110,16 +119,35 @@ _EDITS = {
     },
 }
 
+PROBE_SPEC = {
+    "name": "probe",
+    "description": "Run a shell command in the sandbox (a scratch copy of /ops, the working directory): python, "
+                   "scripts, sandbox edits, anything that does not change the live cluster. Returns the output. "
+                   "Commands that change the cluster are blocked; changes to the real /ops are undone.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "command": {"type": "string", "description": "bash command line, run with `bash -c` in the sandbox"},
+            "timeout_s": {"type": "integer", "minimum": 5, "maximum": 300,
+                          "description": "default 120"},
+            "reset": {"type": "boolean", "description": "refresh the sandbox from /ops before running"},
+        },
+        "required": ["command"],
+    },
+}
+
 TRY_SPEC = {
     "name": "try_fix",
-    "description": "Apply edits to /ops now (after the guard checks them), re-run the job and return every "
-                   "check with PASS/FAIL plus logs. The edits stay applied; undo one by swapping old_text and "
-                   "new_text. Takes about 1-3 minutes.",
+    "description": "Apply edits to /ops (after the guard checks them), re-run the job and return every check "
+                   "with PASS/FAIL plus logs. Each try starts from the original repository, or from an earlier "
+                   "try with build_on; give the complete edits for this try. Takes about 1-3 minutes.",
     "input_schema": {
         "type": "object",
         "properties": {
             "hypothesis": {"type": "string", "description": "The cause you are testing, in one or two sentences."},
             "edits": _EDITS,
+            "build_on": {"type": "integer", "minimum": 1,
+                         "description": "Start from this earlier try's result instead of the original repository."},
         },
         "required": ["hypothesis", "edits"],
     },

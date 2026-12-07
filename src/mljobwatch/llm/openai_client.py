@@ -141,5 +141,6 @@ class OpenAICompatClient:
             model=getattr(resp, "model", self.model) or self.model,
             stop_reason=getattr(choice, "finish_reason", "") or "",
             reasoning=self._reasoning(msg),
+            cached_input_tokens=getattr(getattr(usage, "prompt_tokens_details", None), "cached_tokens", 0) or 0,
             raw=None,  # chat messages are rebuilt from the neutral form on the next turn
         )

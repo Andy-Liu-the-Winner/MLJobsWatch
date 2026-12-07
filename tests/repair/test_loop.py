@@ -31,7 +31,7 @@ class FakeWorkstation:
     async def run(self, command: str, timeout_s: int = 60):
         self.commands.append(command)
         c = command
-        if c.startswith("python3 -c") and "os.walk('/ops')" in c:
+        if c.startswith("python3 -c") and "getsize(p) > 400000" in c:  # the repo snapshot
             rel = {k[5:]: v for k, v in self.files.items() if not k.endswith("CONTRACT.md")}
             return 0, json.dumps(rel)
         if c.startswith("python3 -c") and "rank*.jsonl" in c:
