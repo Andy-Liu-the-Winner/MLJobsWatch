@@ -40,7 +40,8 @@ from .contract import Contract, parse_contract
 from .executor import Executor
 from .guard import Edit, GuardResult, check_edits, normalize_path, parse_edits
 from . import sandbox
-from .prompt import PROBE_SPEC, SUBMIT_SPEC, SYSTEM_PROMPT, TOOLS, TRY_SPEC
+from ..library import LibraryError, ToolEntry, ToolLibrary, parse_edits_output
+from .prompt import PROBE_SPEC, SAVE_TOOL_SPEC, SUBMIT_SPEC, SYSTEM_PROMPT, TOOLS, TRY_SPEC
 from .sources import Evidence, Section, collect_evidence
 from .verify import VerifyResult, run_and_verify
 
@@ -114,6 +115,8 @@ class Outcome:
     probes: int = 0  # probe commands run in the sandbox
     probe_restores: int = 0  # probes that changed the real /ops (undone by the harness)
     cached_input_tokens: int = 0
+    lib_calls: int = 0  # library tool calls
+    tools_saved: list[str] = field(default_factory=list)  # tools this trial added to the library
     edits_applied: int = 0
     code_edits: int = 0
     config_edits: int = 0
@@ -139,6 +142,9 @@ class RepairHarness:
         config: Optional[RepairConfig] = None,
         audit_path: Optional[Path] = None,
         clock: Callable[[], float] = time.monotonic,
+        library: Optional[ToolLibrary] = None,
+        library_mode: str = "off",
+        task_id: str = "",
     ):
         self.ex = ex
         self.client = client
@@ -155,6 +161,12 @@ class RepairHarness:
         self.tries_log: list[dict[str, Any]] = []  # one entry per try_fix run
         self.sandbox_ready = False
         self._probe_n = 0
+        self.library = library if library_mode != "off" else None
+        self.library_mode = library_mode if library is not None else "off"
+        self.task_id = task_id
+        self.lib_tools: dict[str, ToolEntry] = {}  # offered this trial, by spec name (lib_<name>)
+        self.lib_usage: dict[str, list[int]] = {}  # tool name -> [calls, failed calls]
+        self._lib_uploaded: set[str] = set()
         self.applied_notes: list[str] = []
         self.job = "train"
         self.instruction = ""
@@ -274,6 +286,11 @@ class RepairHarness:
         code, diff = await self.ex.run("git -C /ops diff --stat 2>&1; git -C /ops status --short 2>&1", 20)
         self.out.seconds = round(self.clock() - self.t0, 1)
         self.out.cost_usd = self.cost_usd()
+        if self.library is not None and self.lib_usage:
+            try:
+                self.library.record_trial({n: (c[0], c[1]) for n, c in self.lib_usage.items()}, self.out.verified)
+            except OSError as e:
+                self.audit("library_error", error=str(e))
         self.audit("final", outcome=self.out.to_json(), diff=diff[-3000:])
         return self.out
 
@@ -376,6 +393,15 @@ class RepairHarness:
                       f"You have {mins:.0f} minutes for this round. Then the harness stops you, and /ops is graded "
                       "as it is at that moment (the harness then keeps your best try). A try_fix re-runs the job and "
                       "usually takes 1 to 3 minutes. Every tool result shows the time left.", ""]
+        if self.library is not None:
+            names = ", ".join(sorted(self.lib_tools)) or "none yet"
+            parts += ["# Tool library",
+                      f"Tools learned on earlier incidents are offered as lib_* tools ({names}). They run in the "
+                      "sandbox; use them when their description fits."]
+            if self.library_mode == "learn":
+                parts += ["When a try_fix has passed, save one or two tools (save_tool) that would have found "
+                          "this cause faster: a general check of the kind of problem, not of this task's names."]
+            parts += [""]
         if history:
             parts += ["# Earlier rounds", *history, ""]
         parts += ["# Current `git diff` of /ops (the edits applied now)", diff.strip() or "(no changes yet)", "",
@@ -423,9 +449,9 @@ class RepairHarness:
     async def _decide(self, instruction: str, ev: Evidence, history: list[str], contract: Contract,
                       pristine: dict[str, str], deadline: float, rnd: int) -> Optional[Decision]:
         code, diff = await self.ex.run("git -C /ops diff 2>&1 | head -300", 20)
+        specs = TOOLS + [PROBE_SPEC] + self._library_specs() + [TRY_SPEC, SUBMIT_SPEC]
         messages: list[dict[str, Any]] = [
             {"role": "user", "content": self._user_message(instruction, ev, history, diff, rnd, deadline)}]
-        specs = TOOLS + [PROBE_SPEC, TRY_SPEC, SUBMIT_SPEC]
         n_tools = 0
         repairs = 0
         nudges = 0  # replies in a row with no tool call
@@ -498,6 +524,14 @@ class RepairHarness:
                                         "content": f"decision rejected by the guard:\n{problem}\n"
                                                    "Fix it and call submit_decision again."})
                         repairs += 1
+                    continue
+                if c.name in self.lib_tools or c.name == SAVE_TOOL_SPEC["name"]:
+                    if c.name == SAVE_TOOL_SPEC["name"]:
+                        text, is_err = await self._save_tool(args)
+                    else:
+                        text, is_err = await self._lib_call(c.name, args, contract, pristine, deadline, rnd)
+                    results.append({"id": c.id, "content": text, "is_error": is_err})
+                    self.audit("library", round=rnd, name=c.name, input=args, is_error=is_err, output=text[:1500])
                     continue
                 if c.name == PROBE_SPEC["name"]:
                     if n_tools >= self.cfg.max_tool_calls:
@@ -698,6 +732,109 @@ class RepairHarness:
                 return
         self.last_verify = best["verify"]
 
+    async def _ensure_sandbox(self, reset: bool = False) -> str:
+        """Create the sandbox on first use (or refresh it); an error message, or ""."""
+        if not self.sandbox_ready:
+            code, out = await self.ex.run(sandbox.setup_command(), 180)
+            if code != 0:
+                return f"could not create the sandbox: {out.strip()[-400:]}"
+            self.sandbox_ready = True
+        elif reset:
+            await self.ex.run(sandbox.reset_command(), 180)
+        return ""
+
+    async def _sandbox_exec(self, command: str, timeout_s: int) -> tuple[int, str, list[list[str]]]:
+        """Run a command in the sandbox, then restore anything it changed in the real /ops."""
+        code, out = await self.ex.run(sandbox.probe_command(command, timeout_s), timeout_s + 15)
+        rc, rout = await self.ex.run(sandbox.restore_command(), 60)
+        changes = sandbox.parse_restore(rout)
+        if changes:
+            self.out.probe_restores += 1
+            self.audit("probe_restore", changes=changes)
+        return code, out, changes
+
+    # ------------------------------------------------------------------ tool library
+
+    def _library_specs(self) -> list[dict[str, Any]]:
+        if self.library is None:
+            return []
+        if not self.lib_tools:
+            for e in self.library.usable():
+                self.lib_tools[f"lib_{e.name}"] = e
+        specs = [e.spec() for e in self.lib_tools.values()]
+        return specs + ([SAVE_TOOL_SPEC] if self.library_mode == "learn" else [])
+
+    async def _upload_tool(self, name: str, script: str) -> str:
+        path = f"/tmp/mljw-lib/{name}.sh"
+        if name not in self._lib_uploaded:
+            await self.ex.run("mkdir -p /tmp/mljw-lib", 10)
+            await self.ex.write_file(path, script)
+            self._lib_uploaded.add(name)
+        return path
+
+    async def _lib_call(self, spec_name: str, args: dict[str, Any], contract: Contract, pristine: dict[str, str],
+                        deadline: float, rnd: int) -> tuple[str, bool]:
+        e = self.lib_tools[spec_name]
+        assert self.library is not None
+        problem = await self._ensure_sandbox()
+        if problem:
+            return problem, True
+        try:
+            path = await self._upload_tool(e.name, self.library.script(e.name))
+        except OSError as err:
+            return f"could not load the tool: {err}", True
+        argv = " ".join(shlex.quote(str(args.get(a["name"], ""))) for a in e.args)
+        code, out, changes = await self._sandbox_exec(f"bash {path} {argv}", self.cfg.probe_timeout_s)
+        use = self.lib_usage.setdefault(e.name, [0, 0])
+        use[0] += 1
+        use[1] += int(code != 0)
+        self.out.lib_calls += 1
+        if e.level == "write":
+            edits = parse_edits_output(out) if code == 0 else None
+            if edits is None:
+                return f"[exit {code}] the write tool printed no edits:\n{self._clip(out)}", True
+            text, is_err = await self._try_fix({"hypothesis": f"edits from library tool {e.name}", "edits": edits},
+                                               contract, pristine, deadline, rnd)
+            return f"Library tool {e.name} proposed {len(edits)} edit(s); they were sent through try_fix:\n{text}", is_err
+        self._probe_n += 1
+        vfile = f"probe/{self._probe_n}"
+        lines = (out.rstrip() or "(no output)").splitlines()
+        self.read_ranges.append((vfile, 1, len(lines)))
+        body = "\n".join(f"{i:4d}| {line}" for i, line in enumerate(lines, 1))
+        note = " [it changed the real /ops; the harness undid it]" if changes else ""
+        return self._clip(f"[exit {code}] {e.name} output (cite as {vfile}:<line>){note}:\n{body}"), False
+
+    async def _save_tool(self, args: dict[str, Any]) -> tuple[str, bool]:
+        if self.library is None or self.library_mode != "learn":
+            return "the library is not accepting new tools in this run", True
+        entry, script, problems = ToolLibrary.check_proposal({**args, "_source_task": self.task_id})
+        if entry is None:
+            return "save_tool rejected; nothing was saved:\n" + "\n".join(problems), True
+        if entry.name in self.library.entries() and self.library.entries()[entry.name].status != "retired":
+            return f"a tool named {entry.name!r} exists; choose another name", True
+        problem = await self._ensure_sandbox()
+        if problem:
+            return problem, True
+        path = f"/tmp/mljw-lib/candidate-{entry.name}.sh"
+        await self.ex.run("mkdir -p /tmp/mljw-lib", 10)
+        await self.ex.write_file(path, script)
+        argv = " ".join(shlex.quote(a) for a in entry.example_args)
+        code, out, changes = await self._sandbox_exec(f"bash {path} {argv}", min(60, self.cfg.probe_timeout_s))
+        problems = ToolLibrary.validation_problems(entry, code, out, bool(changes))
+        self.audit("save_tool", name=entry.name, level=entry.level, ok=not problems, problems=problems,
+                   output=out[-1500:])
+        if problems:
+            return ("save_tool rejected after a validation run; nothing was saved:\n" + "\n".join(problems)
+                    + f"\nOutput:\n{self._clip(out)}"), True
+        try:
+            self.library.add(entry, script)
+        except (LibraryError, OSError) as err:
+            return f"save_tool failed: {err}", True
+        self.out.tools_saved.append(entry.name)
+        state = ("it is available on later incidents" if entry.status == "active" else
+                 "it waits for a person to approve it before it can be used")
+        return f"Saved {entry.name} ({entry.level}); {state}.", False
+
     async def _probe(self, args: dict[str, Any]) -> tuple[str, bool]:
         """Run a command in the sandbox copy of /ops, then undo anything it changed in the real /ops."""
         command = str(args.get("command", "")).strip()
@@ -707,21 +844,13 @@ class RepairHarness:
             timeout_s = max(5, min(300, int(args.get("timeout_s") or self.cfg.probe_timeout_s)))
         except (TypeError, ValueError):
             timeout_s = self.cfg.probe_timeout_s
-        if not self.sandbox_ready:
-            code, out = await self.ex.run(sandbox.setup_command(), 180)
-            if code != 0:
-                return f"could not create the sandbox: {out.strip()[-400:]}", True
-            self.sandbox_ready = True
-        elif args.get("reset"):
-            await self.ex.run(sandbox.reset_command(), 180)
-        code, out = await self.ex.run(sandbox.probe_command(command, timeout_s), timeout_s + 15)
+        problem = await self._ensure_sandbox(reset=bool(args.get("reset")))
+        if problem:
+            return problem, True
+        code, out, changes = await self._sandbox_exec(command, timeout_s)
         self.out.probes += 1
-        rc, rout = await self.ex.run(sandbox.restore_command(), 60)
-        changes = sandbox.parse_restore(rout)
         note = ""
         if changes:
-            self.out.probe_restores += 1
-            self.audit("probe_restore", changes=changes)
             listed = ", ".join(f"{c[1]} ({c[0]}, {c[2]})" for c in changes[:12] if len(c) >= 3)
             note = (f"\n[NOTE: the probe changed the real /ops; the harness undid it: {listed}. Work in the "
                     "sandbox (your working directory) and change /ops only with try_fix.]")

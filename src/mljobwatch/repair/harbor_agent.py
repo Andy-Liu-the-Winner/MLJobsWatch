@@ -7,6 +7,12 @@ Harbor's environment.exec):
         -m fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash \
         --env-file .env.fireworks --ak base_url=https://api.fireworks.ai/inference/v1
 
+Tool library (design doc, Phase 3): `--ak library_dir=/path/to/lib --ak library_mode=learn|use`.
+`learn` offers the library's tools and lets the model save new ones; `use` offers a frozen
+library (the held-out half of a learn/test split); `off` (default) has no library. When the
+options are not given, MLJW_LIBRARY_DIR and MLJW_LIBRARY_MODE are read from the environment
+(`brokenml-run --library-dir ... --library-mode ...` sets them for the harness only).
+
 The model id may carry a LiteLLM-style provider prefix (`fireworks_ai/`); it is removed for
 the OpenAI-compatible API. The key comes from FIREWORKS_API_KEY or OPENAI_API_KEY, the API
 address from the `base_url` agent option (or OPENAI_BASE_URL). The key is never logged.
@@ -19,6 +25,7 @@ Files the agent leaves in the trial's agent log directory:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import tempfile
@@ -29,6 +36,7 @@ from harbor.agents.base import BaseAgent
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 
+from mljobwatch.library import MODES, ToolLibrary
 from mljobwatch.llm.openai_client import OpenAICompatClient
 
 from .executor import write_command
@@ -71,13 +79,22 @@ class HarborExecutor:
 
 class MLJobsWatchRepairAgent(BaseAgent):
     def __init__(self, logs_dir: Path, model_name: Optional[str] = None, base_url: Optional[str] = None,
-                 max_rounds: int = 4, budget_s: float = 1350.0, **kwargs: Any):
+                 max_rounds: int = 4, budget_s: float = 1350.0, library_dir: Optional[str] = None,
+                 library_mode: Optional[str] = None, **kwargs: Any):
         super().__init__(logs_dir=logs_dir, model_name=model_name, **kwargs)
         # A `fireworks_ai/` model id implies the Fireworks endpoint (bench run passes no agent options).
         default = FIREWORKS_URL if (model_name or "").startswith("fireworks_ai/") else None
         self.base_url = base_url or os.environ.get("OPENAI_BASE_URL") or default
         self.max_rounds = int(max_rounds)
         self.budget_s = float(budget_s)
+        library_dir = library_dir or os.environ.get("MLJW_LIBRARY_DIR") or None
+        library_mode = library_mode or os.environ.get("MLJW_LIBRARY_MODE") or "off"
+        if library_mode not in MODES:
+            raise ValueError(f"library_mode must be one of {MODES}")
+        if library_mode != "off" and not library_dir:
+            raise ValueError("library_mode needs library_dir")
+        self.library_dir = library_dir
+        self.library_mode = library_mode
 
     @staticmethod
     def name() -> str:
@@ -105,8 +122,11 @@ class MLJobsWatchRepairAgent(BaseAgent):
     async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
         self.logs_dir.mkdir(parents=True, exist_ok=True)
         cfg = RepairConfig(budget_s=self.budget_s, max_rounds=self.max_rounds)
+        library = ToolLibrary(self.library_dir) if self.library_mode != "off" and self.library_dir else None
+        task_id = "task-" + hashlib.sha256(instruction.encode()).hexdigest()[:12]
         harness = RepairHarness(HarborExecutor(environment), self._client(), cfg,
-                                audit_path=self.logs_dir / "repair_audit.jsonl")
+                                audit_path=self.logs_dir / "repair_audit.jsonl",
+                                library=library, library_mode=self.library_mode, task_id=task_id)
         try:
             out = await harness.run(instruction)
         finally:
