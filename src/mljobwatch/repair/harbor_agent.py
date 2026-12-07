@@ -111,8 +111,7 @@ class MLJobsWatchRepairAgent(BaseAgent):
             out = await harness.run(instruction)
         finally:
             o = harness.out
-            o.cost_usd = round(o.input_tokens / 1e6 * cfg.price_in_per_mtok
-                               + o.output_tokens / 1e6 * cfg.price_out_per_mtok, 4)
+            o.cost_usd = harness.cost_usd()
             (self.logs_dir / "repair_outcome.json").write_text(json.dumps(o.to_json(), indent=2, default=str))
             context.n_input_tokens = o.input_tokens
             context.n_output_tokens = o.output_tokens

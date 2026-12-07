@@ -62,6 +62,8 @@ class LLMResponse:
     # Hidden reasoning the provider returned separately (e.g. `reasoning_content`), if any. Kept so a
     # caller can carry it over when a reply is cut off before any tool call.
     reasoning: str = field(default="", compare=False, repr=False)
+    # Input tokens the provider served from its prompt cache (a subset of input_tokens), when reported.
+    cached_input_tokens: int = field(default=0, compare=False)
 
 
 @runtime_checkable
