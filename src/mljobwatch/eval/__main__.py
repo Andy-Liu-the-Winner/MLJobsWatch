@@ -124,6 +124,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     br.add_argument("--conditions", default="harness,shell")
     br.add_argument("--price-in", type=float, default=0.22)
     br.add_argument("--price-out", type=float, default=0.66)
+    br.add_argument("--library-dir", default=None, help="tool library for the harness condition")
+    br.add_argument("--library-mode", choices=["off", "use", "learn"], default="off",
+                    help="learn: build the library on these tasks; use: a frozen library (the test half)")
 
     for name in ("babel-preflight", "babel-run"):
         b = sub.add_parser(name, help="Tier 1 on Babel: " + ("shared-path and GPU check" if name == "babel-preflight"
@@ -260,7 +263,8 @@ def _suite_cmd(args) -> int:
         else:
             tasks = _csv(args.tasks)
         run_matrix(args.brokenml, tasks, args.model, args.run_tag, args.budget_usd, args.env_file,
-                   _csv(args.conditions), args.price_in, args.price_out, log=lambda m: print(m, flush=True))
+                   _csv(args.conditions), args.price_in, args.price_out, log=lambda m: print(m, flush=True),
+                   library_dir=args.library_dir, library_mode=args.library_mode)
         return 0
     if args.cmd == "brokenml-report":
         from .brokenml import build

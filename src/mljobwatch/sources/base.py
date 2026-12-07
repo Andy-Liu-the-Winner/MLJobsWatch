@@ -69,7 +69,7 @@ class Alert:
     name: str  # stable id, e.g. "job_failed", "metrics_stalled", "node_unhealthy"
     severity: Severity
     detail: str
-    origin: str = "source"  # "source" (raised by a source this pass) or "external" (posted)
+    origin: str = "source"  # "source" (raised this pass), "external" (posted) or "detector" (library tool)
 
     @property
     def key(self) -> str:

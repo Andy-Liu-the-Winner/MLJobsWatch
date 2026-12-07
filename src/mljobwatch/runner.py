@@ -133,6 +133,7 @@ def run_pass(
     cancel_stale_s: float = actions.CANCEL_STALE_S,
     hub: Optional[ObservationHub] = None,
     only: Optional[Sequence[str]] = None,
+    library: Any = None,
 ) -> PassReport:
     """Observe every run, decide where the situation changed, act (only if `act`).
 
@@ -141,6 +142,7 @@ def run_pass(
     accepted but left the job non-terminal for `cancel_stale_s` flags the run as needing
     attention. `hub` reads the five observation sources (default: `default_hub(slurm)`).
     `only` limits the pass to these run ids (an event-driven pass for an alerted run).
+    `library` (a library.ToolLibrary) adds the alerts of its person-approved detectors.
     """
     deps = deps or default_deps()
     os.makedirs(state_dir, exist_ok=True)
@@ -156,7 +158,7 @@ def run_pass(
             wanted = set(only)
             runs = [r for r in runs if r.run_id in wanted]
         before = dict(getattr(slurm, "calls", {}) or {})
-        rep = _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_submitted, intent_grace_s, cancel_stale_s, hub)
+        rep = _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_submitted, intent_grace_s, cancel_stale_s, hub, library)
         after = dict(getattr(slurm, "calls", {}) or {})
         rep.slurm_calls = {k: v - before.get(k, 0) for k, v in sorted(after.items()) if v - before.get(k, 0)}
         return rep
@@ -177,7 +179,8 @@ def _peek_job_ids(runs, state_dir) -> list[str]:
     return ids
 
 
-def _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_submitted, grace, stale_s, hub) -> PassReport:
+def _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_submitted, grace, stale_s, hub,
+              library=None) -> PassReport:
     report = PassReport()
     work: list[_Work] = []
     active = 0
@@ -192,7 +195,8 @@ def _run_pass(runs, slurm, policy, rule_policy, state_dir, act, now, deps, max_s
         rr = RunReport(run.run_id)
         report.runs.append(rr)
         try:
-            w, is_active = _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s, hub, fleet)
+            w, is_active = _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s, hub, fleet,
+                                    library)
         except SlurmUnavailable as e:
             _degrade(report, rr, f"slurm unavailable ({e})")
             continue
@@ -285,7 +289,7 @@ def _fleet_finding(fleet, run, info, ev, findings, now):
 
 
 def _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s=actions.CANCEL_STALE_S, hub=None,
-             fleet=None):
+             fleet=None, library=None):
     """Load state, resolve intents, query Slurm, build evidence, verify. Returns
     (work item or None, whether the run has an active monitor-submitted job)."""
     try:
@@ -376,7 +380,7 @@ def _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s=a
             report.attention.append(run.run_id)
             rr.note = "needs attention: " + msg
         return None, is_active
-    ro = _observe_sources(hub, run, st, info, ev, now, report, state_dir)
+    ro = _observe_sources(hub, run, st, info, ev, now, report, state_dir, library)
     key = situation_key(st.attempt, info.phase, info.state, findings)
     forced = bool(st.incident and st.incident.get("undecided"))
     if (key == st.decided_key or (not act and key == st.dry_key)) and not forced:
@@ -391,7 +395,32 @@ def _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s=a
     return _Work(run, st, "decide", rr, ev, findings, budget, key, ro), is_active
 
 
-def _observe_sources(hub, run, st, info, ev, now, report, state_dir) -> Optional[RunObservation]:
+def _detector_alerts(library, run, job_id, now, report) -> list:
+    """Alerts from the library's person-approved detectors (library.run_detector) for one run.
+    A detector that fails is reported as an error and raises nothing."""
+    from .library import run_detector
+    from .sources.base import SOURCE_NAMES, Alert
+    from .types import Severity
+
+    out = []
+    env = {"RUN_ID": run.run_id, "RUN_DIR": run.run_dir, "METRICS_PATH": run.metrics_path,
+           "LOG_GLOB": run.log_glob.replace("{job_id}", job_id or ""), "JOB_ID": job_id or ""}
+    for e in library.entries().values():
+        if e.level != "detector" or e.status != "active":
+            continue
+        res, err = run_detector(library, e, env)
+        if res is None:
+            report.errors.append(f"{run.run_id}: detector {e.name}: {err}")
+            continue
+        if res.get("alert"):
+            sev = res.get("severity", e.severity)
+            out.append(Alert(e.source if e.source in SOURCE_NAMES else "training", run.run_id, job_id, now,
+                             f"tool_{e.name}"[:48], Severity(sev if sev in ("info", "warning", "critical") else "warning"),
+                             str(res.get("detail", ""))[:300], origin="detector"))
+    return out
+
+
+def _observe_sources(hub, run, st, info, ev, now, report, state_dir, library=None) -> Optional[RunObservation]:
     """Read the five sources for this run, group their alerts into the run's incident, and
     log each alert kind once per incident."""
     if hub is None:
@@ -402,6 +431,8 @@ def _observe_sources(hub, run, st, info, ev, now, report, state_dir) -> Optional
         report.errors.append(f"{run.run_id}: observation sources: {type(e).__name__}: {e}")
         return None
     ro.alerts += external.take_alerts(state_dir, run.run_id, st.job_id)
+    if library is not None and info.phase is JobPhase.RUNNING:
+        ro.alerts += _detector_alerts(library, run, st.job_id, now, report)
     st.incident, st.incident_seq, new = incidents.update(
         st.incident, st.incident_seq, ro.alerts, st.attempt, now, run.debounce_s)
     for a in new:

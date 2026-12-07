@@ -518,10 +518,12 @@ def done_trials(jobs_dir: str, run_tag: str) -> set[tuple[str, str]]:
 
 
 def run_matrix(brokenml: str, tasks: list[str], model: str, run_tag: str, budget_usd: float, env_file: str,
-               conditions: list[str], price_in: float, price_out: float, log=print) -> None:
+               conditions: list[str], price_in: float, price_out: float, log=print,
+               library_dir: Optional[str] = None, library_mode: str = "off") -> None:
     """One `bench run` per (task, condition), conditions alternating in order task by task.
     Resumable: pairs with a finished trial are skipped. Stops before the budget is exceeded,
-    keeping a margin of one expensive trial."""
+    keeping a margin of one expensive trial. With a library, the harness condition gets
+    MLJW_LIBRARY_DIR / MLJW_LIBRARY_MODE (learn: build it on these tasks; use: frozen)."""
     import subprocess
 
     jobs = os.path.join(brokenml, "runs", "jobs")
@@ -540,5 +542,9 @@ def run_matrix(brokenml: str, tasks: list[str], model: str, run_tag: str, budget
             log(f"run {cond} {task} (spent so far ${spent:.3f})")
             cmd = ["uv", "run", "bench", "run", model, task, "--agent", AGENTS[cond], "--env-file", env_file,
                    "--reasoning-effort", "default", "--name", f"{PREFIX[cond]}-{run_tag}"]
-            subprocess.run(cmd, cwd=brokenml, env=env, check=False)
+            run_env = dict(env)
+            if cond == "harness" and library_dir and library_mode != "off":
+                run_env["MLJW_LIBRARY_DIR"] = os.path.abspath(library_dir)
+                run_env["MLJW_LIBRARY_MODE"] = library_mode
+            subprocess.run(cmd, cwd=brokenml, env=run_env, check=False)
     log(f"done: ${spent_usd(jobs, prefixes, price_in, price_out):.3f} spent")

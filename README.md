@@ -297,6 +297,32 @@ python -m mljobwatch.eval brokenml-report --jobs ../brokenml/runs/jobs --tasks .
 
 Results: [results/brokenml/](results/brokenml).
 
+### Tool library (adaptive tools)
+
+The repair model can turn a check that found a cause into a reusable tool (`mljobwatch.library`). A library is a directory: `index.json` plus one bash script per tool in `tools/`.
+
+| Step | What happens |
+|---|---|
+| propose | in `learn` mode the model calls `save_tool` with a script, a description, its arguments, example arguments and strings its output must contain on this incident |
+| validate | the harness runs it in the sandbox with the example arguments; it is kept only if it exits 0, prints every expected string, and leaves `/ops` unchanged |
+| register | read-only tools are usable at once; write tools (they print JSON edits, which go through the guard like a `try_fix`) wait for `mljobwatch tools approve NAME --library DIR` |
+| use | later incidents get every active tool as a `lib_<name>` tool, run in the same sandbox as `probe` |
+| promote | `mljobwatch tools promote NAME --library DIR` turns a read-only tool into a monitor detector; `mljobwatch pass --library DIR` runs active detectors for every running job with `RUN_DIR`, `METRICS_PATH`, `LOG_GLOB` and `JOB_ID` set, and the last output line must be JSON like `{"alert": true, "severity": "warning", "detail": "..."}` |
+| prune | each trial records which tools it called and whether it was solved; `mljobwatch tools prune --library DIR` retires tools used in 5+ trials that were never in a solved one, or that fail on more than half their calls |
+
+The held-out experiment (E3 in the design doc): build the library on one set of tasks, then freeze it and compare on unseen tasks.
+
+```bash
+# learn half: the harness builds the library
+python -m mljobwatch.eval brokenml-run --brokenml ../brokenml --tasks learn.txt --run-tag e3-learn \
+    --conditions harness --library-dir lib-e3 --library-mode learn --model ... --env-file .env.fireworks
+# test half: the frozen library, an empty library and Terminus 2 on unseen tasks
+python -m mljobwatch.eval brokenml-run --brokenml ../brokenml --tasks test.txt --run-tag e3-lib \
+    --conditions harness,shell --library-dir lib-e3 --library-mode use --model ... --env-file .env.fireworks
+python -m mljobwatch.eval brokenml-run --brokenml ../brokenml --tasks test.txt --run-tag e3-nolib \
+    --conditions harness --model ... --env-file .env.fireworks
+```
+
 ## Status
 
 Early (version 0.1.0). Covered by unit tests and end-to-end tests against a local fake Slurm. Run live on an NCSA Delta GPU partition for single-GPU faults (crash, exception, transient checkpoint load error, corrupt checkpoint, one-off NaN, persistent NaN, bad node, hang) with the rules policy.

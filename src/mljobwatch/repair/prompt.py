@@ -136,6 +136,37 @@ PROBE_SPEC = {
     },
 }
 
+SAVE_TOOL_SPEC = {
+    "name": "save_tool",
+    "description": "Save a reusable diagnostic tool to the library, for later incidents of the same kind. The "
+                   "harness runs it now in the sandbox with example_args and keeps it only if it exits 0, its "
+                   "output contains every `expect` string, and it leaves /ops unchanged. Save a tool after your "
+                   "fix passed, for a check that would have found this cause faster.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "name": {"type": "string", "description": "snake_case, 3-40 characters"},
+            "description": {"type": "string",
+                            "description": "What the tool shows and when to use it, for someone who has not "
+                                           "seen this incident."},
+            "script": {"type": "string",
+                       "description": "bash script run in the sandbox (a copy of /ops is the working directory); "
+                                      "arguments arrive as $1, $2, ... Read-only: no edits to /ops, no cluster "
+                                      "changes. Write it for the general case, not only this task's file names."},
+            "args": {"type": "array", "items": {"type": "object", "properties": {
+                "name": {"type": "string"}, "description": {"type": "string"}}, "required": ["name"]}},
+            "example_args": {"type": "array", "items": {"type": "string"},
+                             "description": "one value per argument, for the validation run on this incident"},
+            "expect": {"type": "array", "items": {"type": "string"},
+                       "description": "strings the output contains on this incident (what it found here)"},
+            "level": {"type": "string", "enum": ["read_only", "write"],
+                      "description": "write = prints a JSON list of edits as its last line; used only after a "
+                                     "person approves it"},
+        },
+        "required": ["name", "description", "script", "args", "example_args", "expect"],
+    },
+}
+
 TRY_SPEC = {
     "name": "try_fix",
     "description": "Apply edits to /ops (after the guard checks them), re-run the job and return every check "

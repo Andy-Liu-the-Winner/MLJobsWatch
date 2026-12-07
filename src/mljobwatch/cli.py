@@ -7,6 +7,7 @@ escalated or needs a human this pass (takes precedence over 1).
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import sys
@@ -85,6 +86,45 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--max-submitted", type=int, default=8)
     p.add_argument("--only", action="append", default=None, metavar="RUN_ID",
                    help="pass over these runs only (an event-driven pass after an alert); repeatable")
+    p.add_argument("--library", default=None, metavar="DIR",
+                   help="tool library whose person-approved detectors run on every pass")
+
+
+def _tools_cmd(args, out) -> int:
+    from .library import LibraryError, ToolLibrary
+
+    lib = ToolLibrary(args.library)
+    try:
+        if args.action == "list":
+            for e in sorted(lib.entries().values(), key=lambda e: (e.status, e.name)):
+                print(f"{e.name:32} {e.level:9} {e.status:16} uses={e.uses} solved={e.solved_uses} "
+                      f"calls={e.calls} failed={e.failed_calls}  {e.description[:70]}", file=out)
+            return 0
+        if args.action == "prune":
+            gone = lib.prune(args.min_uses, args.max_fail_rate)
+            print("retired: " + (", ".join(gone) or "none"), file=out)
+            return 0
+        if not args.name:
+            print(f"error: `tools {args.action}` needs a tool name", file=sys.stderr)
+            return 3
+        if args.action == "show":
+            e = lib.entries().get(args.name)
+            if e is None:
+                raise LibraryError(f"no tool named {args.name!r}")
+            print(json.dumps(e.to_json(), indent=1), file=out)
+            print("--- script ---\n" + lib.script(args.name), file=out)
+            return 0
+        if args.action == "approve":
+            e = lib.approve(args.name, args.by)
+        elif args.action == "promote":
+            e = lib.promote(args.name, args.by, args.source, args.severity)
+        else:
+            e = lib.retire(args.name)
+        print(f"{e.name}: level={e.level} status={e.status}", file=out)
+        return 0
+    except LibraryError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 3
 
 
 def _print_report(rep: PassReport, out) -> None:
@@ -151,6 +191,16 @@ def main(
     ne.add_argument("--event", required=True, choices=["down", "drain", "fail"])
     ne.add_argument("--nodes", required=True, help="node names or a Slurm hostlist, e.g. c[1-3],gpu7")
     ne.add_argument("--detail", default="")
+    tl = sub.add_parser("tools", help="the repair tool library: list, show, approve, promote, retire, prune")
+    tl.add_argument("action", choices=["list", "show", "approve", "promote", "retire", "prune"])
+    tl.add_argument("name", nargs="?", default=None)
+    tl.add_argument("--library", required=True, metavar="DIR")
+    tl.add_argument("--by", default=os.environ.get("USER", ""), help="who approves or promotes (recorded)")
+    tl.add_argument("--source", default="training", choices=["scheduler", "resources", "training", "process",
+                                                             "storage"], help="promote: alert source")
+    tl.add_argument("--severity", default="warning", choices=["info", "warning", "critical"])
+    tl.add_argument("--min-uses", type=int, default=5)
+    tl.add_argument("--max-fail-rate", type=float, default=0.5)
     tg = sub.add_parser("triggers", help="print the shell lines that register Slurm triggers for node "
                                          "down/drain/fail events (run them yourself as SlurmUser or root)")
     tg.add_argument("--state-dir", required=True)
@@ -200,6 +250,8 @@ def main(
                 return 3
             print(f"node event queued: {path}", file=out)
             return 0
+        if args.cmd == "tools":
+            return _tools_cmd(args, out)
         if args.cmd == "triggers":
             from .fleet import strigger_commands
 
@@ -232,11 +284,16 @@ def main(
             from .slurm import RealSlurm
 
             slurm = RealSlurm()
+        library = None
+        if args.library:
+            from .library import ToolLibrary
+
+            library = ToolLibrary(args.library)
         n = 0
         while True:
             try:
                 rep = run_pass(runs, slurm, policy, rule_policy, args.state_dir, args.act, clock(),
-                               deps=deps, max_submitted=args.max_submitted, only=args.only)
+                               deps=deps, max_submitted=args.max_submitted, only=args.only, library=library)
             except PassLocked:
                 print("another pass holds the state-dir lock", file=out)
                 rep = None
