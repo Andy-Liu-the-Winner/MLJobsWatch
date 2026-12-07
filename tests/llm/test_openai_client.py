@@ -155,3 +155,24 @@ def test_cli_passes_provider_to_the_factory(tmp_path):
     cli.main(["pass", "--runs", str(runs), "--state-dir", str(tmp_path / "s")], slurm=FakeSlurm(),
              policy_factory=lambda n, m: factory(n, m))
     assert seen == [("llm", "m", "openai"), ("rules", None, None)]
+
+
+def test_keeps_hidden_reasoning_of_a_cut_off_reply():
+    """DeepSeek on Fireworks returns its reasoning as `reasoning_content`, an extra field the SDK
+    keeps in model_extra. A reply cut off at max_tokens has only that, and the client must keep it."""
+    openai = pytest.importorskip("openai")
+    from openai.types.chat import ChatCompletion
+
+    resp = ChatCompletion.model_validate({
+        "id": "x", "object": "chat.completion", "created": 0, "model": "served",
+        "choices": [{"index": 0, "finish_reason": "length", "message": {
+            "role": "assistant", "content": None, "reasoning_content": "the shard index is off by one"}}],
+        "usage": {"prompt_tokens": 11, "completion_tokens": 32768, "total_tokens": 32779}})
+    sdk = NS(chat=NS(completions=NS(create=lambda **kw: resp)))
+    r = OpenAICompatClient("m", sdk_client=sdk).complete("s", [{"role": "user", "content": "u"}], [])
+    assert (r.stop_reason, r.text, r.tool_calls) == ("length", "", ())
+    assert r.reasoning == "the shard index is off by one"
+    # plain attribute form too (other servers / SDK versions)
+    sdk2 = FakeSDK([completion(finish="length")])
+    sdk2.replies[0].choices[0].message.reasoning = "thinking"
+    assert OpenAICompatClient("m", sdk_client=sdk2).complete("s", [], []).reasoning == "thinking"

@@ -89,12 +89,22 @@ class ScriptedLLM:
     def __init__(self, turns):
         self.turns = list(turns)
         self.seen: list[list] = []
+        self.offered: list[list[str]] = []
 
     def complete(self, system, messages, tools, timeout_s=None):
         self.seen.append(list(messages))
+        self.offered.append([t["name"] for t in tools])
         calls = self.turns.pop(0)
+        if isinstance(calls, CutOff):  # a reply that used the whole output limit on hidden reasoning
+            return LLMResponse(text="", tool_calls=(), input_tokens=1000, output_tokens=32768, model=self.model,
+                               stop_reason="length", reasoning=calls.reasoning)
         return LLMResponse(text="", tool_calls=tuple(ToolCall(f"c{i}", n, a) for i, (n, a) in enumerate(calls)),
                            input_tokens=1000, output_tokens=100, model=self.model)
+
+
+class CutOff:
+    def __init__(self, reasoning):
+        self.reasoning = reasoning
 
 
 def submit(edits, cites=({"file": "/ops/src/trainer/data.py", "line": 2},)):
@@ -282,3 +292,50 @@ def test_empty_decision_without_try_is_sent_back(tmp_path):
     ])
     h, out = run(ws, llm, tmp_path)
     assert out.guard_rejections == 1 and out.verified
+
+
+def _texts(messages):
+    return [m.get("text") or m.get("content") or "" for m in messages if m["role"] in ("assistant", "user")]
+
+
+EV = {"file": "evidence/repo", "line": 1}
+
+
+def test_cut_off_reply_keeps_its_reasoning_and_asks_for_an_action(tmp_path):
+    """A reply cut off at the output limit must not lose its reasoning: the next turn sees it and is
+    offered only try_fix and submit_decision, so the model acts instead of starting over."""
+    ws = FakeWorkstation()
+    llm = ScriptedLLM([
+        CutOff("...so the shuffle in data.py indexes one past the shard end: range(n + 1)"),
+        [submit([FIX], cites=[EV])],
+    ])
+    h, out = run(ws, llm, tmp_path)
+    assert out.verified and out.rounds == 1 and out.cut_offs == 1
+    assert llm.offered[1] == ["try_fix", "submit_decision"]
+    second = _texts(llm.seen[1])
+    assert any("indexes one past the shard end" in t for t in second)
+    assert any("do not start over" in t for t in second)
+
+
+def test_tool_calls_reset_the_no_tool_count(tmp_path):
+    """Cut-offs separated by real tool calls do not add up to end the round."""
+    ws = FakeWorkstation()
+    read = [("read_file", {"path": "/ops/src/trainer/data.py"})]
+    llm = ScriptedLLM([CutOff("a"), read, CutOff("b"), read, CutOff("c"), read, [submit([FIX])]])
+    h, out = run(ws, llm, tmp_path)
+    assert out.verified and out.rounds == 1 and out.dead_rounds == 0 and out.cut_offs == 3
+    # the turn after a successful tool call offers every tool again
+    assert "read_file" in llm.offered[2]
+
+
+def test_cut_off_round_passes_its_reasoning_to_the_next_round(tmp_path):
+    ws = FakeWorkstation()
+    llm = ScriptedLLM([
+        CutOff("first"), CutOff("second"), CutOff("the off-by-one in range(n + 1) is the cause"),
+        [submit([FIX], cites=[EV])],
+    ])
+    h, out = run(ws, llm, tmp_path)
+    assert out.verified and out.rounds == 2 and out.dead_rounds == 1
+    first_round2 = llm.seen[3][0]["content"]
+    assert "hit the output limit" in first_round2
+    assert "the off-by-one in range(n + 1) is the cause" in first_round2

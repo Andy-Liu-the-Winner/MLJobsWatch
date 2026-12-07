@@ -55,7 +55,8 @@ print(json.dumps(out))
 """
 
 
-RETRYABLE = ("model stopped calling tools", "guard rejected every decision")
+CUT_OFF = "replies cut off at the output limit"
+RETRYABLE = ("model stopped calling tools", "guard rejected every decision", CUT_OFF)
 
 
 @dataclass
@@ -66,6 +67,7 @@ class RepairConfig:
     decide_timeout_s: float = 1e9  # per round; the default lets one round use all the time left
     max_tries: int = 12  # try_fix calls per trial
     try_output_chars: int = 9000
+    carry_reasoning_chars: int = 6000  # tail of a cut-off reply's reasoning sent back to the model
     guard_repairs: int = 3
     tool_output_chars: int = 7000
     max_input_tokens: int = 3_000_000  # per trial; at $0.22/M that is $0.66 at most
@@ -98,6 +100,7 @@ class Outcome:
     tries: int = 0  # try_fix runs (edits applied and the job re-run, result shown to the model)
     tries_passed: int = 0
     dead_rounds: int = 0  # rounds that ended with no usable decision
+    cut_offs: int = 0  # replies that hit the output limit before any tool call
     edits_applied: int = 0
     code_edits: int = 0
     config_edits: int = 0
@@ -133,6 +136,7 @@ class RepairHarness:
         self.read_ranges: list[tuple[str, int, int]] = []
         self._cmd_n = 0
         self.last_verify: Optional[VerifyResult] = None
+        self.carried_reasoning = ""  # tail of the last cut-off reply's reasoning
         self.applied_notes: list[str] = []
         self.job = "train"
         self.instruction = ""
@@ -182,8 +186,13 @@ class RepairHarness:
                                    "try_fix runs; their edits are still applied (see the git diff).")
                 if self.out.stop_reason in RETRYABLE:
                     self.out.dead_rounds += 1
-                    history.append(f"Round {rnd} ended without a usable decision ({self.out.stop_reason}); nothing "
-                                   "was changed. Investigate with fewer, targeted reads, then submit real edits.")
+                    note = (f"Round {rnd} ended without a usable decision ({self.out.stop_reason}); nothing "
+                            "was changed. Investigate with fewer, targeted reads, then submit real edits.")
+                    if self.out.stop_reason == CUT_OFF and self.carried_reasoning:
+                        note = (f"Round {rnd} ended because your replies hit the output limit before any tool "
+                                "call. Do not reason from scratch again: your reasoning ended like this:\n"
+                                f"{self.carried_reasoning}\nStart this round with try_fix on your best hypothesis.")
+                    history.append(note)
                     continue
                 break
             last_diag = dec.payload
@@ -375,13 +384,15 @@ class RepairHarness:
         specs = TOOLS + [TRY_SPEC, SUBMIT_SPEC]
         n_tools = 0
         repairs = 0
-        nudges = 0
+        nudges = 0  # replies in a row with no tool call
+        force_action = False  # after a cut-off reply, offer only try_fix and submit_decision
         while True:
             if self.out.input_tokens >= self.cfg.max_input_tokens:
                 self.out.stop_reason = "token cap"
                 return None
             try:
-                offered = specs if n_tools < self.cfg.max_tool_calls else [TRY_SPEC, SUBMIT_SPEC]
+                act_only = force_action or n_tools >= self.cfg.max_tool_calls
+                offered = [TRY_SPEC, SUBMIT_SPEC] if act_only else specs
                 resp = await self._complete(messages, offered, deadline)
             except TimeoutError:
                 self.out.stop_reason = "decision timeout"
@@ -391,20 +402,37 @@ class RepairHarness:
                 return None
             self.audit("llm", round=rnd, text=(resp.text or "")[:1500],
                        calls=[{"name": c.name, "input": c.input} for c in resp.tool_calls],
-                       in_tok=resp.input_tokens, out_tok=resp.output_tokens)
+                       in_tok=resp.input_tokens, out_tok=resp.output_tokens,
+                       stop=getattr(resp, "stop_reason", ""), reasoning_chars=len(getattr(resp, "reasoning", "") or ""))
             if not resp.tool_calls:
                 nudges += 1
+                cut = getattr(resp, "stop_reason", "") == "length"
+                text = resp.text or ""
+                if cut:
+                    # The provider drops hidden reasoning from the next request, so a cut-off reply would
+                    # otherwise leave the model nothing to continue from: it starts over and is cut off again.
+                    self.out.cut_offs += 1
+                    thought = (getattr(resp, "reasoning", "") or "") + ("\n" + text if text else "")
+                    n = self.cfg.carry_reasoning_chars
+                    self.carried_reasoning = ("[...] " + thought[-n:]) if len(thought) > n else thought
+                    if self.carried_reasoning.strip():
+                        text = ("[My reasoning so far; the reply was cut off at the output limit]\n"
+                                + self.carried_reasoning)
                 if nudges > 2:
-                    self.out.stop_reason = "model stopped calling tools"
+                    self.out.stop_reason = CUT_OFF if cut else "model stopped calling tools"
                     return None
-                messages.append({"role": "assistant", "text": resp.text, "tool_calls": [], "raw": resp.raw})
-                if getattr(resp, "stop_reason", "") == "length":
-                    note = ("Your reply hit the output limit before any tool call. Reason briefly, then call "
-                            "submit_decision (or one more tool) right away.")
+                messages.append({"role": "assistant", "text": text, "tool_calls": [], "raw": resp.raw})
+                if cut:
+                    force_action = True
+                    note = ("Your reply hit the output limit before any tool call. Your reasoning so far is above; "
+                            "do not start over. Reason in a few sentences at most, then call try_fix with your best "
+                            "hypothesis now (or submit_decision). Only these two tools are offered for this turn.")
                 else:
                     note = "Call a tool, or call submit_decision with your decision."
                 messages.append({"role": "user", "content": note})
                 continue
+            nudges = 0
+            force_action = False
             messages.append({"role": "assistant", "text": resp.text, "tool_calls": list(resp.tool_calls),
                              "raw": resp.raw})
             results = []

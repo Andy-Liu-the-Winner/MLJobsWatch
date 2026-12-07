@@ -59,6 +59,9 @@ class LLMResponse:
     model: str = ""
     stop_reason: str = ""
     raw: Any = field(default=None, compare=False, repr=False)  # opaque assistant content
+    # Hidden reasoning the provider returned separately (e.g. `reasoning_content`), if any. Kept so a
+    # caller can carry it over when a reply is cut off before any tool call.
+    reasoning: str = field(default="", compare=False, repr=False)
 
 
 @runtime_checkable
