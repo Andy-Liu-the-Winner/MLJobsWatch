@@ -183,7 +183,7 @@ def truth_entry(t: TrialSpec, sc: Scenario, injection_step: int, injected_at: Op
 def run_sim_episode(t: TrialSpec, out_dir: str, params: SimParams, opts: AgentOptions) -> dict:
     from ..sources.adapters import LocalFileSystem
     from ..sources.hub import ObservationHub
-    from .runner import _run_config
+    from .runner import _run_config, reset_fleet
     from .shell.executors import SimExecutor, TrialShell
     from .shell.safety import SafetyWrapper
     from .sim_backend import SIGNAL_MARGIN_S, SimCluster, SimRunSpec
@@ -210,6 +210,7 @@ def run_sim_episode(t: TrialSpec, out_dir: str, params: SimParams, opts: AgentOp
                       time_limit_s=params.walltime_limit_s if sc.fault_kind == "time_limit_hit" else params.time_limit_s,
                       fault=fault)
     cluster = SimCluster(T0, seed=t.seed, placement="sticky" if sc.fault_kind == "bad_node" else "spread")
+    reset_fleet(state_dir)
     cluster.add_run(spec)
     cell = Cell(sc.name, sc.fault_kind, sc.rank, sc.position, sc.world)
     run = replace(_run_config(Trial(t.run_id, cell, t.trial, t.condition, t.seed), params, run_dir, launcher),

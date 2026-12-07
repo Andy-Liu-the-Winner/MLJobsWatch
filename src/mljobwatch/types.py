@@ -171,6 +171,10 @@ class RunConfig:
     process_probe: bool = False  # allow `srun --overlap` on-node checks when a stall is suspected
     py_spy: bool = False  # also take one `py-spy dump` of a worker during a probe
     disk_min_free_gb: int = 2  # storage alert below this much free space in run_dir
+    # --- per-job baseline: a running attempt whose recent step time is this many percent above
+    # its own early step time raises a slowdown finding (0 turns it off)
+    slowdown_pct: int = 100
+    slowdown_window: int = 20  # step intervals in the early baseline and in the recent window
 
 
 # --------------------------------------------------------------------------- evidence
@@ -238,13 +242,18 @@ class EvidenceRecord:
     excerpts: tuple[LogExcerpt, ...] = ()
     fingerprint: Fingerprint = field(default_factory=Fingerprint)
     last_finite_step: Optional[int] = None  # newest step of this attempt with a finite loss
+    # Median seconds per step early in this attempt (its own baseline) and over the newest window.
+    step_time_baseline_s: Optional[float] = None
+    step_time_recent_s: Optional[float] = None
 
 
 @dataclass(frozen=True)
 class Finding:
     name: str  # "stall" | "nonfinite_loss" | "restart_storm" | "stalled_progress" | "pending_blocked"
+    #            | "slowdown" | "shared_node_failure"
     severity: Severity
     detail: str
+    entities: tuple[str, ...] = ()  # what the finding points at, e.g. node names
 
 
 # --------------------------------------------------------------------------- history

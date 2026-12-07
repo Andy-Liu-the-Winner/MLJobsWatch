@@ -64,6 +64,8 @@ Findings the detectors raise, on top of Slurm job state:
 - restart storm: many attempts started in a short window
 - stalled progress: attempts restart but the checkpoint step never advances
 - pending for a reason that will not clear by waiting (for example `ReqNodeNotAvail`)
+- slowdown: a running attempt's recent median step time is `slowdown_pct` percent (default 100, so 2x) above its own early median, measured over `slowdown_window` step intervals (default 20) after warm-up. The rules report it and leave the job running
+- shared node failure: a node this job failed on also failed another run in the last hour (`NODE_FAIL`, or a first error that looks like hardware or communication: NCCL, CUDA, ECC/Xid, bus or I/O errors, connection resets), or a Slurm trigger reported it down, drained or failing. The rules then exclude the node on the first failure instead of the second
 
 Failure types the rules policy and fault set cover: process crash, deterministic exception, transient or corrupt checkpoint load error, hang, one-off NaN, persistent NaN, wall-time and preemption, out of memory, and faulty node.
 
@@ -90,6 +92,8 @@ Triggers:
 - **Incidents.** Alerts for one run that arrive close together form one incident. A decision waits until the incident is `debounce_s` old (default 45 s), unless the job has already ended. So a node failure that shows up as a stale heartbeat, then stalled metrics, then `NODE_FAIL` leads to one decision. A new kind of alert after a decision triggers a new decision even if the job state did not change.
 - **Rate limits.** At most one non-observe decision per run per `decision_window_s` (default 45 s), and at most `llm_calls_per_hour` LLM calls per run (default 20). Above the cap the rules decide, and the audit records the fallback as `rate_limited`.
 - **Event-driven passes.** `mljobwatch alert RUN_ID --state-dir DIR --source resources --name node_unhealthy --detail "..."` queues an alert. `mljobwatch pass ... --only RUN_ID` runs a pass for that run only. Alerts are hints: the pass re-reads every source before it decides.
+- **Node events from Slurm, without polling.** `mljobwatch triggers --state-dir DIR` prints the lines that register Slurm triggers (`strigger --set --node --down|--drained|--fail --flags=PERM`) calling `mljobwatch node-event --state-dir DIR --event drain --nodes c[1-3]`. Review them and run them yourself as SlurmUser or root. Each event marks the nodes suspect for an hour in `<state-dir>/fleet/record.json`, which also keeps node-like failures across runs. Every pass lists suspect nodes.
+- **Controller load.** Every pass reports the Slurm commands it ran (`slurm calls: squeue=1, sacct=1, ...`), for comparing the monitor's load on `slurmctld` with other approaches.
 
 Snapshots: every decision line in the audit log stores a snapshot of all five sources in `policy_input.snapshot`. This includes bounded copies of the run's log and metrics files, with secrets removed. The line also stores `llm_trace`: every model reply and every tool call with its exact result. The LLM's tools answer from that snapshot, both live and in replay. A line outside the stored copies returns `unavailable`.
 

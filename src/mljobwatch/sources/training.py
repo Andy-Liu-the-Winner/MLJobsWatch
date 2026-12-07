@@ -47,6 +47,7 @@ class TrainingSource(BaseSource):
                 "seconds_since_last_metric": ev.seconds_since_last_metric,
                 "nonfinite_streak": ev.nonfinite_streak, "last_finite_step": ev.last_finite_step,
                 "gpu_util": ev.gpu_util, "first_failing_rank": ev.first_failing_rank,
+                "step_time_baseline_s": ev.step_time_baseline_s, "step_time_recent_s": ev.step_time_recent_s,
                 "fingerprint_root": ev.fingerprint.root,
                 "log_files": sorted({x.file for x in ev.excerpts})[:MAX_FILES],
                 "metrics_present": os.path.exists(t.run.metrics_path),
@@ -61,6 +62,10 @@ class TrainingSource(BaseSource):
             if running and s is not None and s > t.run.stall_seconds:
                 self._alerts.append(alert(self.name, t, now, "metrics_stalled", Severity.CRITICAL,
                                           f"no new metric for {s:.0f}s (limit {t.run.stall_seconds}s)"))
+            b, r = ev.step_time_baseline_s, ev.step_time_recent_s
+            if running and t.run.slowdown_pct > 0 and b and r and r > b * (1 + t.run.slowdown_pct / 100):
+                self._alerts.append(alert(self.name, t, now, "step_slowdown", Severity.WARNING,
+                                          f"steps take {r:.2f}s now against {b:.2f}s early in this attempt"))
             if ev.nonfinite_streak >= t.run.nan_steps:
                 self._alerts.append(alert(self.name, t, now, "nonfinite_loss", Severity.CRITICAL,
                                           f"{ev.nonfinite_streak} consecutive non-finite logged steps"))

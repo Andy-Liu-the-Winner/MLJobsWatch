@@ -32,6 +32,8 @@ _INT_FIELDS = {
     "llm_calls_per_hour": 0,
     "heartbeat_stale_s": 1,
     "disk_min_free_gb": 0,
+    "slowdown_pct": 0,
+    "slowdown_window": 3,
 }
 _BOOL_FIELDS = ("process_probe", "py_spy")
 _KNOWN = set(_REQUIRED) | set(_INT_FIELDS) | set(_BOOL_FIELDS) | {"allowed_fixes", "budgets", "heartbeat_glob"}

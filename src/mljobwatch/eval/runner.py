@@ -34,6 +34,7 @@ import sys
 from dataclasses import asdict, dataclass, field
 from typing import Any, Callable, Optional, Sequence
 
+from .. import fleet
 from ..runner import PassLocked, run_pass
 from ..sources import external
 from ..sources.adapters import LocalFileSystem
@@ -118,7 +119,16 @@ def _run_config(trial: Trial, params: SimParams, run_dir: str, script: str) -> R
         allowed_fixes=tuple(FixKind), batch_size=32, mem_gb=params.mem_gb, max_mem_gb=params.max_mem_gb,
         max_walltime_s=params.time_limit_s * 2, verify_steps=params.verify_steps,
         stall_seconds=params.stall_seconds, nan_steps=params.nan_steps, gpus=trial.cell.world,
-        heartbeat_stale_s=params.heartbeat_stale_s, process_probe=True)
+        heartbeat_stale_s=params.heartbeat_stale_s, process_probe=True, slowdown_window=params.slowdown_window)
+
+
+def reset_fleet(state_dir: str) -> None:
+    """Trials share a state directory, but each has its own simulated cluster with the same
+    node names: a node-like failure in one trial must not make a node suspect in the next."""
+    try:
+        os.remove(os.path.join(state_dir, fleet.FLEET_FILE))
+    except OSError:
+        pass
 
 
 def _sim_fault(cell: Cell, params: SimParams) -> SimFault:
@@ -127,7 +137,7 @@ def _sim_fault(cell: Cell, params: SimParams) -> SimFault:
         step = int(1.5 * params.ckpt_every)  # mid-run, so the slow write is not the last checkpoint
     pause = params.pause_fraction * params.stall_seconds
     return SimFault(kind=cell.fault_type, step=step, rank=cell.rank, pause_s=pause,
-                    duration_s=params.maintenance_s)
+                    duration_s=params.maintenance_s, slow_factor=params.slow_factor)
 
 
 def run_trial(trial: Trial, params: SimParams, out_dir: str, policy: Policy, rule_policy: Policy,
@@ -147,6 +157,7 @@ def run_trial(trial: Trial, params: SimParams, out_dir: str, policy: Policy, rul
                       time_limit_s=params.walltime_limit_s if cell.fault_type == "time_limit_hit" else params.time_limit_s,
                       fault=fault)
     cluster = SimCluster(t0, seed=trial.seed, placement="sticky" if cell.fault_type == "bad_node" else "spread")
+    reset_fleet(state_dir)
     errors: list[str] = []
     cluster.add_run(spec)
     run = _run_config(trial, params, run_dir, script)
