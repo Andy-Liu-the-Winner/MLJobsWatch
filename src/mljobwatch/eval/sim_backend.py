@@ -47,6 +47,7 @@ class SimFault:
     pause_s: float = 0.0  # negative controls: how long the suspicious pause lasts
     node: Optional[str] = None  # bad_node: the faulty node, or None = first node the run uses
     duration_s: float = 0.0  # scheduler_maintenance: window length
+    slow_factor: float = 3.0  # slow_node: step time multiplier from the injection step on
 
 
 @dataclass
@@ -436,6 +437,10 @@ class SimCluster:
             for r in range(spec.world):
                 self._heartbeat(job, spec, r, t)
         next_t = t + spec.step_time_s
+        if f and f.kind == "slow_node" and done >= f.step:
+            if done == f.step:
+                self._mark_injected(spec, t)
+            next_t = t + spec.step_time_s * f.slow_factor
         if done % spec.ckpt_every == 0 or done == spec.steps:
             if f and f.kind == "slow_checkpoint" and done >= f.step and self._claim(spec, "slowckpt"):
                 self._mark_injected(spec, t)

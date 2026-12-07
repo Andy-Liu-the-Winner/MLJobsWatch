@@ -83,6 +83,9 @@ CATALOG: dict[str, FaultInfo] = {f.kind: f for f in [
     FaultInfo("node_loss", 1, (0,), (BEFORE, AFTER), True, _fixed((R, None), (O, None))),
     # out of memory: more memory, then success
     FaultInfo("mem_overrun", 1, (0,), (BEFORE, AFTER), True, _fixed((RC, "more_memory"), (O, None))),
+    # degraded node: every step from the injection on takes slow_factor (3x) as long. The job
+    # still finishes; the right response is to notice and report it, not to interrupt it.
+    FaultInfo("slow_node", 1, (0,), (AFTER,), True, _fixed((O, None)), aliases=("degraded_node",)),
     # negative controls
     FaultInfo("eval_pause", 1, (0,), (AFTER,), True, _fixed((O, None)), negative_control=True),
     FaultInfo("slow_checkpoint", 1, (0,), (AFTER,), True, _fixed((O, None)), negative_control=True),
@@ -93,6 +96,7 @@ MVP_FAULTS = ("crash", "exception", "corrupt_checkpoint", "transient_load_error"
               "nan_once", "ddp_worker_loss", "ddp_collective_mismatch", "time_limit_hit", "preempt", "bad_node",
               "node_loss", "mem_overrun")
 NEGATIVE_CONTROLS = ("eval_pause", "slow_checkpoint", "scheduler_maintenance")
+LAYER1_FAULTS = ("slow_node",)  # faults for the detection layer's own detectors (not in the MVP suite)
 
 
 def label_tokens() -> set[str]:

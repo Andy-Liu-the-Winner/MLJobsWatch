@@ -35,6 +35,8 @@ class SimParams:
     horizon_s: float = 4 * 3600.0
     pause_fraction: float = 0.75  # negative controls pause for this share of stall_seconds
     maintenance_s: float = 90.0
+    slowdown_window: int = 5  # metric intervals per slowdown window (runs here are 300 steps, 30 intervals)
+    slow_factor: float = 3.0  # the slow_node fault makes every step this many times slower
 
     def injection_step(self, position: str) -> int:
         return self.ckpt_every // 2 if position == BEFORE else int(2.5 * self.ckpt_every)
