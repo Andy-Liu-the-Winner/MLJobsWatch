@@ -6,7 +6,7 @@
 %
 % Every number in this report comes from the repository:
 %   results/tier2/report.md    (simulator, 210 runs)
-%   results/babel/report.md    (Babel cluster, 93 runs)
+%   results/babel/report.md    (shared Slurm GPU cluster, 93 runs)
 %   results/brokenml/          (BrokenML lite1, lite2, lite3)
 
 \documentclass[11pt]{article}
@@ -43,7 +43,7 @@
 
 % =====================================================================
 \begin{abstract}
-A stalled GPU training job can look like a healthy job that is saving a checkpoint. We ask whether MLJobsWatch, a monitoring and recovery harness, helps a large language model (LLM) distinguish these cases and choose how to respond. The harness summarizes evidence, groups related alerts, and checks proposed actions against fixed rules. We benchmark the harness against the same LLM with shell access and a rule-based script. We deliberately inject faults into training jobs and include healthy jobs with similar symptoms as controls. The comparison covers 210 trials in a cluster simulator and 93 trials on a shared GPU cluster. The harness alerted first, matched expected actions most often, and used about one-fifth as many tokens as the shell agent. The rule script recovered the most jobs in simulation, and the shell agent recovered the most on the GPU cluster. On BrokenML, which requires code or configuration edits, the first harness version solved 5 of 16 tasks and the terminal-only baseline solved 15. After we let the harness test and revise fixes within one session, both agents solved 14 tasks and the harness cost 23\% less.
+A stalled GPU training job can look like a healthy job that is saving a checkpoint. We ask whether MLJobsWatch, a monitoring and recovery harness, helps a large language model (LLM) distinguish these cases and choose how to respond. The harness summarizes evidence, groups related alerts, and checks proposed actions against fixed rules. We benchmark the harness against the same LLM with shell access and a rule-based script. We deliberately inject faults into training jobs and include healthy jobs with similar symptoms as controls. The comparison covers 210 trials in a cluster simulator and 93 trials on a shared Slurm GPU cluster. The harness alerted first, matched expected actions most often, and used about one-fifth as many tokens as the shell agent. The rule script recovered the most jobs in simulation, and the shell agent recovered the most on the GPU cluster. On BrokenML, which requires code or configuration edits, the first harness version solved 5 of 16 tasks and the terminal-only baseline solved 15. After we let the harness test and revise fixes within one session, both agents solved 14 tasks and the harness cost 23\% less.
 \end{abstract}
 
 % =====================================================================
@@ -55,7 +55,7 @@ A large language model with shell access can inspect logs, query Slurm, and subm
 
 MLJobsWatch gathers evidence from five sources and combines related alerts into one incident. The model chooses a recovery action. The harness checks the cited evidence, action prerequisites, and retry limits before execution. Repair mode extends this process to code and configuration changes.
 
-We evaluate fault recovery by deliberately injecting failures into training jobs and testing whether each method diagnoses the failure and responds appropriately. We run all 14 benchmark scenarios in simulation and a subset on a shared GPU cluster. We then use BrokenML \citep{brokenml} to study how feedback from testing candidate fixes affects repairs that require code or configuration edits.
+We evaluate fault recovery by deliberately injecting failures into training jobs and testing whether each method diagnoses the failure and responds appropriately. We run all 14 benchmark scenarios in simulation and a subset on a shared Slurm GPU cluster. We then use BrokenML \citep{brokenml} to study how feedback from testing candidate fixes affects repairs that require code or configuration edits.
 
 % =====================================================================
 \section{Related Work}
@@ -75,7 +75,7 @@ We designed the fault-recovery benchmark to test how each method responds to cle
 
 Each scenario starts a 600-step PyTorch job that trains a two-layer neural network on synthetic data. We inject faults at step 250 in the failure scenarios and define acceptable action sequences before running the benchmark. The job logs metrics every 10 steps and saves a checkpoint every 100 steps. Each worker process, or \emph{rank}, writes a heartbeat to signal that it is still running. Two scenarios use PyTorch DistributedDataParallel (DDP) to synchronize training across two ranks \citep{li2020pytorch}. Appendix~\ref{app:scenarios} lists the scenarios and accepted actions.
 
-\paragraph{Simulator and GPU cluster.} We use the simulator to compare the three methods across all 14 scenarios and the shared GPU cluster to test how they behave with live Slurm scheduling. The simulator produces the same types of evidence files as the real trainer, so the harness reads the same inputs in both environments. In simulation, five trials per scenario and method yield 210 runs. On Carnegie Mellon's shared Slurm GPU cluster, named Babel, three trials for each of ten scenarios and one process-crash trial per method yield 93 runs. The out-of-memory, time-limit or preemption, and one-off non-finite-loss scenarios run only in simulation.
+\paragraph{Simulator and GPU cluster.} We use the simulator to compare the three methods across all 14 scenarios and the shared Slurm GPU cluster to test how they behave with live Slurm scheduling. The simulator produces the same types of evidence files as the real trainer, so the harness reads the same inputs in both environments. In simulation, five trials per scenario and method yield 210 runs. On a shared Slurm GPU cluster, three trials for each of ten scenarios and one process-crash trial per method yield 93 runs. The out-of-memory, time-limit or preemption, and one-off non-finite-loss scenarios run only in simulation.
 
 \paragraph{Keeping fault labels hidden.} Methods must infer faults from the evidence available to a cluster operator. Each trial has a random identifier, and only the scorer receives the fault label and injection time. In the first GPU-cluster batch, two shell-agent runs read the injection code and five saw scenario names in the process list. We closed both paths and reran all 30 trials. The final scan found no exposed fault labels in 4{,}074 files.
 
@@ -140,7 +140,7 @@ Three extensions address problems exposed by the experiments. Layer~1 detection 
 \small
 \begin{tabular}{lcccccc}
 \toprule
- & \multicolumn{3}{c}{\textbf{Simulator}} & \multicolumn{3}{c}{\textbf{Shared GPU cluster}} \\
+ & \multicolumn{3}{c}{\textbf{Simulator}} & \multicolumn{3}{c}{\textbf{Shared Slurm GPU cluster}} \\
 \cmidrule(lr){2-4}\cmidrule(lr){5-7}
  & \harness & \shell & \script & \harness & \shell & \script \\
 \midrule
@@ -159,7 +159,7 @@ LLM failure rate $\downarrow$ & 8/70 & \textbf{3/70} & -- & 4/31 & \textbf{2/31}
 Decision stability (5 replays) $\uparrow$ & 0.95 & 0.86 & 1.00 & 0.93 & 0.83 & 1.00 \\
 \bottomrule
 \end{tabular}
-\caption{Fault-recovery results from 70 runs per condition in simulation and 31 per condition on the shared GPU cluster. Recovery rates cover recoverable faults requiring intervention. False escalation rates also include healthy controls. Times are means from fault injection. Active recovery time excludes queue wait. Bold marks the best value in each environment.}
+\caption{Fault-recovery results from 70 runs per condition in simulation and 31 per condition on the shared Slurm GPU cluster. Recovery rates cover recoverable faults requiring intervention. False escalation rates also include healthy controls. Times are means from fault injection. Active recovery time excludes queue wait. Bold marks the best value in each environment.}
 \label{tab:main}
 \end{table*}
 
@@ -175,7 +175,7 @@ The harness issued alerts and acted sooner in both environments. It also matched
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/babel_scorecard.pdf}
-\caption{Recovery and action outcomes on the shared GPU cluster. Error bars show 95\% Wilson confidence intervals. Most intervals overlap.}
+\caption{Recovery and action outcomes on the shared Slurm GPU cluster. Error bars show 95\% Wilson confidence intervals. Most intervals overlap.}
 \label{fig:scorecard}
 \end{figure}
 
@@ -239,7 +239,7 @@ These results suggest that a training operations harness should collect evidence
 % =====================================================================
 \section{Conclusion and Future Work}
 
-MLJobsWatch helped an LLM detect failures sooner, select reference actions more often, and spend fewer tokens. The best recovery rate came from the rule script in simulation and the shell agent on the shared GPU cluster. On BrokenML, letting the model test and revise fixes brought the harness to parity with Terminus~2 at lower cost. Next we will compare detection at matched polling intervals, rerun BrokenML with repair phase~1, evaluate the tool library on new tasks, and test Layer~1 with the LLM policy.
+MLJobsWatch helped an LLM detect failures sooner, select reference actions more often, and spend fewer tokens. The best recovery rate came from the rule script in simulation and the shell agent on the shared Slurm GPU cluster. On BrokenML, letting the model test and revise fixes brought the harness to parity with Terminus~2 at lower cost. Next we will compare detection at matched polling intervals, rerun BrokenML with repair phase~1, evaluate the tool library on new tasks, and test Layer~1 with the LLM policy.
 
 % =====================================================================
 \section*{Limitations}
@@ -287,7 +287,7 @@ On a shared cluster, a bad cancellation or submission can affect other users. ML
 14 & C & Evaluation pause (healthy) & observe only & yes \\
 \bottomrule
 \end{tabular}
-\caption{The 14 scenarios. Scenarios 7, 10 and 12 are not recoverable, so their correct outcome is an escalation; they count toward action accuracy but not toward verified recovery. ``Live'' marks scenarios run on the shared GPU cluster.}
+\caption{The 14 scenarios. Scenarios 7, 10 and 12 are not recoverable, so their correct outcome is an escalation; they count toward action accuracy but not toward verified recovery. ``Live'' marks scenarios run on the shared Slurm GPU cluster.}
 \label{tab:scenarios}
 \end{table*}
 
