@@ -77,14 +77,8 @@ MLJobsWatch groups alerts from each training attempt and verifies outcomes after
 
 \begin{figure}[t]
 \centering
-\small
-\fbox{\parbox{0.94\columnwidth}{\centering
-Collect evidence and group related alerts\\
-$\downarrow$\\
-Ask the model for one action and its evidence\\
-$\downarrow$\\
-Check the proposal, then act and verify}}
-\caption{The MLJobsWatch recovery loop. The harness saves the evidence and state used to replay decisions offline.}
+\includegraphics[width=\columnwidth]{figures/recovery_loop.pdf}
+\caption{The MLJobsWatch recovery loop. The right panel shows how a proposed action is backed by evidence and checked before execution. The harness saves the evidence and state for offline replay.}
 \label{fig:arch}
 \end{figure}
 
