@@ -32,11 +32,15 @@
 \title{MLJobsWatch: Does a Monitoring Harness Help an LLM Agent\\Repair Broken ML Training Jobs?}
 
 \author{Andy Liu \\
+  Andrew ID: \texttt{xuantinl} \\
   Carnegie Mellon University \\
   \texttt{xuantinl@andrew.cmu.edu} \And
   George Wu \\
+  Andrew ID: \texttt{georgewu} \\
   Carnegie Mellon University \\
-  \texttt{georgewu@andrew.cmu.edu}}
+  \texttt{georgewu@andrew.cmu.edu} \\
+  \AND
+  Group 25}
 
 \begin{document}
 \maketitle
@@ -56,6 +60,10 @@ A large language model with shell access can inspect logs, query Slurm, and subm
 We built MLJobsWatch to give the model a compact view of each incident and validate its proposed actions before execution.
 
 We evaluate fault recovery by deliberately injecting failures into training jobs and testing whether each method diagnoses the failure and responds appropriately. We run all 14 benchmark scenarios in simulation and a subset on a shared Slurm GPU cluster. We then use BrokenML \citep{brokenml} to compare the repair harness with a terminal-only agent on tasks that require code or configuration edits.
+
+Across 210 simulator trials and 93 trials on a shared Slurm GPU cluster, the harness raised its first alert sooner than the shell agent (19.7\,s versus 39.8\,s on the cluster), although part of this gap reflects its shorter polling interval. It matched an accepted action sequence most often (22 of 31 cluster runs, versus 20 for the shell agent and 17 for the rule script) and used about one-fifth as many tokens as the shell agent. It did not recover the most jobs. The rule script recovered all 40 recoverable simulator runs and the shell agent all 16 on the cluster, compared with 36 and 14 for the harness. Most harness misses came from faulty-node runs, where it escalated instead of excluding the node. On BrokenML, the repair harness and Terminus~2 each solved 14 of 16 tasks, and the harness cost 23\% less per trial. A step-time slowdown detector added under a fixed rule policy left all 93 paired simulator decisions unchanged and flagged injected slowdowns within about 100\,s.
+
+Our contributions are: (1) MLJobsWatch, a harness that turns scheduler, resource, training, process, and storage signals into a cited evidence record and checks each proposed action; (2) a 14-scenario fault-injection benchmark with healthy controls, accepted action sequences, and a verified-recovery check, run in simulation and on a real cluster; and (3) a comparison against a shell agent, a rule script, and a terminal agent on BrokenML, including an analysis of where each method fails.
 
 % =====================================================================
 \section{Related Work}
@@ -267,12 +275,14 @@ BrokenML shows that the repair harness can offer feedback on candidate fixes whi
 
 The harness checks every 15\,s, while the shell agent and rule script check every 30\,s. The observed alert advantage over \shell{} was 9.6\,s in simulation and 20.1\,s on the cluster, on the scale of the 15-second difference in polling cadence. The timings compare the deployed configurations. A matched-interval experiment is needed to estimate how much the evidence interface itself changes detection time.
 
+\paragraph{Implications at cluster scale.} The per-run savings in our benchmark are small, but they scale with the number of jobs and the size of each job. On the GPU cluster the harness acted about 26\,s sooner than the shell agent, recovered about 30\,s sooner once queue wait is excluded, and spent about one-fifth of the LLM cost (\$0.43 versus \$2.06 for 31 runs). These gains compound for a monitor that watches every job continuously. As an illustration, if a 30-second faster response carried over to the 419 interruptions reported for Llama~3 training on 16{,}384 GPUs \citep{dubey2024llama3}, it would avoid roughly $419 \times 16{,}384 \times 30\,\mathrm{s} \approx 57{,}000$ GPU-hours of idle time. Because the harness handles routine faults itself and escalated no recoverable job on the cluster, operators would also be paged less often. Our experiments use at most two GPUs per job, so this estimate assumes that the timing advantage, the cost ratio, and the escalation behavior carry over to large jobs. Testing that assumption is the most important step before deployment.
+
 The results support using structured evidence and checked actions to reduce investigation cost. The faulty-node case shows why evaluation also needs to test whether the agent chooses the recovery action available to it.
 
 % =====================================================================
 \section{Conclusion and Future Work}
 
-MLJobsWatch helped an LLM detect failures sooner, select reference actions more often, and spend fewer tokens. The best recovery rate came from the rule script in simulation and the shell agent on the shared Slurm GPU cluster. On BrokenML, the repair harness matched Terminus~2 at lower cost. Next we will compare detection at matched polling intervals and test Layer~1 with the LLM policy. Future repair experiments will evaluate sandboxed probes, how to preserve progress after a truncated response, and whether a library of reusable checks helps on new tasks.
+MLJobsWatch helped an LLM detect failures sooner, select reference actions more often, and spend fewer tokens. Because these savings apply to every monitored job, they could reduce GPU time, operator effort, and LLM cost substantially on large clusters, if they hold at that scale. The best recovery rate came from the rule script in simulation and the shell agent on the shared Slurm GPU cluster. On BrokenML, the repair harness matched Terminus~2 at lower cost. Next we will compare detection at matched polling intervals and test Layer~1 with the LLM policy. Future repair experiments will evaluate sandboxed probes, how to preserve progress after a truncated response, and whether a library of reusable checks helps on new tasks.
 
 % =====================================================================
 \section*{Limitations}
@@ -285,9 +295,9 @@ On a shared cluster, a bad cancellation or submission can affect other users. ML
 
 \section*{Team Member Contributions}
 
-\textbf{Andy Liu} developed the initial monitor and its rule and LLM policies. He specified the evidence sources and triggers, implemented the slowdown detection, repair updates, and tool library, and ran the Layer~1 evaluation.
+\textbf{Andy Liu} (\texttt{xuantinl}). \emph{Implementation:} wrote the initial Slurm job monitor with its rule and LLM policies, the evidence-source and trigger specification, and the later repair-harness work: probe sandbox, clean fix attempts, fail-fast verification, keeping reasoning across truncated replies, the Layer~1 slowdown and shared-node detectors, and the tool library. \emph{Experiments:} ran the Layer~1 simulator comparison and slowdown trials. \emph{Analysis:} diagnosed the truncated-reply failures behind the harness's two missed BrokenML tasks and analyzed the Layer~1 results. \emph{Writing:} wrote the README, the design specification, and the Layer~1 results summary, and reviewed the report against the course requirements.
 
-\textbf{George Wu} implemented the evidence sources, incident grouping, model provider integration, and evaluation harness. He built the baselines and cluster runner, ran the simulator and GPU-cluster benchmarks, developed repair mode, ran the BrokenML experiments, drafted and revised the report, and prepared the poster.
+\textbf{George Wu} (\texttt{georgewu}). \emph{Implementation:} built the five evidence sources, incident grouping, decision snapshots, the OpenAI-compatible model provider, the evaluation harness (simulated cluster, blinded runner, replay, and scorer), the 14-scenario benchmark with the shell and script baselines, and repair mode with the contract guard and \texttt{try\_fix}. \emph{Experiments:} ran the simulator suite, the shared-cluster runs, and the BrokenML runs. \emph{Analysis:} computed the metrics and confidence intervals, produced the figures, and analyzed the per-scenario failures. \emph{Writing:} drafted and revised the report and prepared the poster.
 
 \bibliography{references}
 
