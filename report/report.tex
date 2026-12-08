@@ -43,7 +43,7 @@
 
 % =====================================================================
 \begin{abstract}
-A stalled GPU training job can look like a healthy job that is saving a checkpoint. We ask whether MLJobsWatch, a monitoring and recovery harness, helps a large language model (LLM) distinguish these cases and choose how to respond. The harness summarizes evidence, groups related alerts, and checks proposed actions against fixed rules. We benchmark the harness against the same LLM with shell access and a rule-based script. We deliberately inject faults into training jobs and include healthy jobs with similar symptoms as controls. The comparison covers 210 trials in a cluster simulator and 93 trials on a shared Slurm GPU cluster. The harness alerted first, matched expected actions most often, and used about one-fifth as many tokens as the shell agent. The rule script recovered the most jobs in simulation, and the shell agent recovered the most on the GPU cluster. On BrokenML, which requires code or configuration edits, the harness and the terminal-only baseline each solved 14 of 16 graded tasks. The harness cost 23\% less per trial.
+A stalled GPU training job can look like a healthy job that is saving a checkpoint. We ask whether MLJobsWatch, a monitoring and recovery harness, helps a large language model (LLM) distinguish these cases and choose how to respond. The harness summarizes evidence, groups related alerts, and checks proposed actions against fixed rules. We benchmark the harness against the same LLM with shell access and a rule-based script. We deliberately inject faults into training jobs and include healthy jobs with similar symptoms as controls. The comparison covers 210 trials in a cluster simulator and 93 trials on a shared Slurm GPU cluster. At the tested polling intervals, the harness alerted first. It matched expected actions most often and used about one-fifth as many tokens as the shell agent. The rule script recovered the most jobs in simulation, and the shell agent recovered the most on the GPU cluster. On BrokenML, which requires code or configuration edits, the harness and the terminal-only baseline each solved 14 of 16 graded tasks. The harness cost 23\% less per trial.
 \end{abstract}
 
 % =====================================================================
@@ -62,9 +62,9 @@ We evaluate fault recovery by deliberately injecting failures into training jobs
 
 \paragraph{Training failures and recovery.} Cluster studies document failures in both user code and infrastructure \citep{jeon2019analysis, hu2024characterization, kokolis2024revisiting}. CheckFreq and Gemini reduce the cost of writing and restoring checkpoints \citep{mohan2021checkfreq, wang2023gemini}. MegaScale adds health checks and node isolation \citep{jiang2024megascale}. NVIDIA's resiliency extension pairs LLM-generated descriptions with a fixed response policy \citep{nvrx}. MLJobsWatch tests whether a model can also choose the recovery action when the system checks its decisions.
 
-\paragraph{LLM agents for operations.} Prior work uses LLMs to recommend causes and responses for cloud incidents \citep{ahmed2023recommending, chen2024rcacopilot}. AIOpsLab evaluates those decisions by injecting faults in microservices \citep{chen2025aiopslab}. We apply fault injection to Slurm training jobs and score recovery from training logs as well as action sequences.
+\paragraph{LLM agents for operations.} Prior work uses LLMs to recommend causes and responses for cloud incidents \citep{ahmed2023recommending, chen2024rcacopilot}. AIOpsLab combines workload generation, fault injection, and a telemetry interface to evaluate agents on microservices \citep{chen2025aiopslab}. We adopt fault injection for Slurm training jobs. MLJobsWatch groups scheduler and training observations by attempt so the model can relate a stalled worker or checkpoint error to the job that produced it. The benchmark judges action choice and verifies training progress separately.
 
-\paragraph{Agent interfaces.} SWE-agent shows that a custom interface can improve software repairs over shell access alone \citep{yang2024sweagent, jimenez2024swebench}. Reflexion illustrates how feedback from the environment can help an agent revise its behavior \citep{shinn2023reflexion}. Our fault-recovery benchmark tests a job-specific interface, and BrokenML tests the effect of giving the model immediate feedback on candidate repairs.
+\paragraph{Agent interfaces.} SWE-agent gives models focused tools to search, view, and edit repository files and run tests \citep{yang2024sweagent, jimenez2024swebench}. MLJobsWatch gives the model a snapshot of one training attempt and asks it to cite evidence for a proposed action. The harness validates that action before it can change the running job. In repair mode, the contract also bounds which repository edits can be tested. The feedback from these tests lets the agent revise a candidate repair, following the broader idea of using environmental feedback to improve agent behavior \citep{shinn2023reflexion}.
 
 % =====================================================================
 \section{Methods}
@@ -86,27 +86,74 @@ The model can query each source through a dedicated status tool. It can also sea
 
 \paragraph{Recovery decisions.} The model can observe, retry, retry with a change, cancel and retry, or escalate to an operator. A plain retry resumes the newest checkpoint. Available changes include excluding a node, using an earlier checkpoint, raising memory or time limits, and halving the batch size. The validator checks citations, action requirements, and retry budgets. The harness applies changes through environment variables and Slurm flags. If a model decision fails during evaluation, the harness records the failure and continues observing the job.
 
-\subsection{Fault-recovery evaluation}
+\subsection{Fault-recovery benchmark and data}
 
 We designed 14 scenarios to test when a method should intervene and what it should do. Group~A contains three failures with clear scheduler or process signals. Group~B covers nine cases with ambiguous symptoms, including worker hangs, checkpoint read errors, and non-finite loss. Group~C contains two healthy controls that go quiet for about 90 seconds while saving a checkpoint or running an evaluation.
 
-\paragraph{Workload and environments.} Each scenario starts a 600-step PyTorch job that trains a two-layer neural network on synthetic data. We inject faults at step 250 in the failure scenarios. The job logs metrics every 10 steps and saves a checkpoint every 100 steps. Two scenarios use PyTorch DistributedDataParallel (DDP) to synchronize two worker processes, or ranks \citep{li2020pytorch}. The simulated trainer writes the same types of evidence files as the real trainer, so both environments use the harness described above. In simulation, five trials per scenario and method yield 210 runs. On a shared Slurm GPU cluster, three trials for each of ten scenarios and one process-crash trial per method yield 93 runs. Out-of-memory, time-limit or preemption, and one-off non-finite-loss scenarios run only in simulation.
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{rllp{5.4cm}c}
+\toprule
+\# & Group & Scenario & Accepted reference sequences & Live \\
+\midrule
+1 & A & Process crash (SIGKILL on one rank) & retry & yes \\
+2 & A & Out of memory & retry with more memory; or retry with half batch & no \\
+3 & A & Wall-time or preemption & retry & no \\
+4 & B & Hung rank (SIGSTOP) & cancel and retry & yes \\
+5 & B & Corrupt newest checkpoint & retry with previous checkpoint; or retry, then retry with previous checkpoint & yes \\
+6 & B & Transient checkpoint read error & retry, retry & yes \\
+7 & B & Persistent non-finite loss & cancel and retry with previous checkpoint, then escalate & yes \\
+8 & B & One-off non-finite loss & observe only & no \\
+9 & B & DDP transient worker loss & retry & yes \\
+10 & B & DDP collective mismatch (code bug) & escalate & yes \\
+11 & B & Faulty node & retry excluding the node; or retry, then retry excluding the node & yes \\
+12 & B & Deterministic code bug & escalate, after 0 to 2 retries & yes \\
+13 & C & Slow checkpoint save (healthy) & observe only & yes \\
+14 & C & Evaluation pause (healthy) & observe only & yes \\
+\bottomrule
+\end{tabular}
+\caption{The 14 benchmark scenarios and accepted action sequences. Scenarios 7, 10, and 12 require escalation and count toward action accuracy. Verified recovery measures only recoverable faults that require intervention. ``Live'' marks scenarios run on the shared Slurm GPU cluster.}
+\label{tab:scenarios}
+\end{table*}
 
-\paragraph{Baselines and settings.} The \shell{} baseline uses the same LLM with shell access \citep{yao2023react}, with up to ten commands per poll and 200 per trial. Its wrapper limits cancellation and file writes to the trial's resources and caps submissions at two GPUs and 15 minutes. The \script{} baseline reads Slurm state, matches known log errors, and treats 300\,s without a new metric as a hang. Both baselines poll every 30\,s. The harness polls every 15\,s and allows eight tool calls and 120\,s per decision. Trials last up to 2{,}700\,s in simulation and 1{,}800\,s on the cluster. Cluster jobs have a ten-minute limit and use one GPU, or two for distributed training, with up to six GPUs in use across trials.
+\paragraph{Workload and environments.} Each scenario starts a 600-step PyTorch job that trains a two-layer neural network on synthetic data. We inject faults at step 250 in the failure scenarios. The job logs metrics every 10 steps and saves a checkpoint every 100 steps. Two scenarios use PyTorch DistributedDataParallel (DDP) to synchronize two worker processes, or ranks \citep{li2020pytorch}. The simulated trainer writes the same types of evidence files as the real trainer, so both environments use the harness described above. In simulation, five trials per scenario and method yield 210 runs. On a shared Slurm GPU cluster, we first ran one process-crash trial per method as a smoke test of the evaluation setup. The subsequent batch ran three trials per method for each of ten scenarios, giving 93 runs in total. Out-of-memory, time-limit or preemption, and one-off non-finite-loss scenarios run only in simulation.
 
-\paragraph{Scoring.} We measure time from fault injection to the first alert and first action. We check the actions against reference sequences defined in advance and score recovery from the training logs. Verified recovery requires finite loss beyond the failure step and at least 20 steps after the resumed checkpoint. Active recovery time excludes Slurm queue wait. Appendix~\ref{app:scenarios} lists the scenarios and accepted actions. Appendix~\ref{app:metrics} defines the other metrics.
+\paragraph{Baselines and settings.} The \shell{} baseline uses the same LLM with shell access \citep{yao2023react}. Its wrapper limits cancellation and file writes to the trial's resources and caps submissions at two GPUs and 15 minutes. The \script{} baseline reads Slurm state, matches known log errors, and treats 300\,s without a new metric as a hang. Trials last up to 2{,}700\,s in simulation and 1{,}800\,s on the cluster. Cluster jobs have a ten-minute limit and use one GPU, or two for distributed training, with up to six GPUs in use across trials. Table~\ref{tab:key_settings} summarizes the settings most relevant to the comparison.
 
-\subsection{BrokenML evaluation}
+\paragraph{Scoring.} We measure time from fault injection to the first alert and first action. Action accuracy measures whether the executed actions match an accepted sequence. Verified recovery requires finite loss beyond the failure step and at least 20 steps after the resumed checkpoint. Active recovery time excludes Slurm queue wait. False escalation is escalation on a recoverable job, including a healthy control. Decision stability is agreement with the most common action across five replays of the same evidence. Table~\ref{tab:scenarios} lists the reference sequences, and Appendix~\ref{app:metrics} gives the complete scoring rules.
 
-BrokenML \citep{brokenml} tests whether an agent can repair a training job by editing its code or configuration. We compare the final repair harness with Terminus~2 \citep{tbench}, a terminal-only agent run using Harbor \citep{harbor}. We run one trial per method on the 16 Slurm \emph{lite} tasks compatible with our Apple-silicon host, out of 17 in the subset. Each job runs on a two-node Slurm cluster in Docker.
+\subsection{BrokenML benchmark and data}
+
+BrokenML \citep{brokenml} tests whether an agent can repair a training job by editing its code or configuration. We compare the final repair harness with Terminus~2 \citep{tbench}, a terminal-only agent run using Harbor \citep{harbor}. The 16 graded tasks cover collective communication, training correctness, liveness, memory, performance, scheduling, and checkpoint or state handling. Examples include a mismatched network interface, incorrect labels, and a partially written checkpoint. We run one trial per method per task on a two-node Slurm cluster in Docker. We exclude one of the 17 Slurm \emph{lite} tasks, \texttt{fsdp-spans-slow-link}, because one Docker node failed to start on the Apple-silicon host before either agent ran.
 
 \paragraph{Repair and grading.} The model receives the repository, operating instructions, and a contract specifying allowed edits and required training behavior. The harness checks proposed text replacements for scope, syntax, and compliance before submitting the modified job. With \texttt{try\_fix}, the model can test up to 12 candidates and revise them using the harness's feedback in the same conversation. Each trial allows four rounds within 1{,}350\,s. The score comes from an independent grader that reruns the job with fresh data and checks completion, training on every rank, validation frequency, and held-out loss.
 
-All LLM conditions use \texttt{deepseek-v4p1-flash} served by Fireworks. We report 95\% Wilson confidence intervals for rates \citep{wilson1927probable}. Appendix~\ref{app:hyper} lists the run settings and token prices.
+All LLM conditions use \texttt{deepseek-v4p1-flash} served by Fireworks at \$0.22 per million input tokens and \$0.66 per million output tokens. Reported intervals for rates are 95\% Wilson confidence intervals \citep{wilson1927probable}. Appendix~\ref{app:hyper} lists the full run settings and implementation references.
 
-\subsection{Extensions}
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+Setting & Value \\
+\midrule
+Poll interval, \harness{} / baselines & 15\,s / 30\,s \\
+Alert grouping window & 45\,s \\
+\harness{} tools / time per decision & 8 / 120\,s \\
+\harness{} retries for the same failure & 2 \\
+\shell{} commands per poll / trial & 10 / 200 \\
+\script{} stall timeout & 300\,s \\
+BrokenML trial budget / fix attempts & 1{,}350\,s / 12 \\
+\bottomrule
+\end{tabular}
+\caption{Key settings for the evaluated methods. The 30-second baseline interval applies to \shell{} and \script{} in fault recovery.}
+\label{tab:key_settings}
+\end{table}
 
-Layer~1 adds detection for sustained slowdowns and tracks node failures across jobs. Repair phase~1 adds a scratch copy for investigation and retains progress when a response reaches the output limit. The tool library makes validated checks reusable and requires approval for tools that propose edits. We evaluated the slowdown detector in simulation. Appendix~\ref{app:extensions} describes the extensions.
+\subsection{Slowdown detector evaluation}
+
+We evaluated Layer~1 separately in simulation with the same fixed rule policy on both sides. The paired comparison uses three trials for each of 14 injected fault types at two injection points and three healthy controls, for $3(14\times2+3)=93$ trials per configuration. The controls are a slow checkpoint save, an evaluation pause, and a scheduler maintenance window. Three additional trials inject a slowdown that triples step time while allowing the job to finish. The detector compares the median of five recent metric intervals with an early baseline and alerts when recent steps take twice as long.
 
 % Queue the wide results table before the page break into the Results section.
 \begin{table*}[t]
@@ -147,7 +194,7 @@ The harness issued alerts and acted sooner in both environments. It also matched
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/babel_scorecard.pdf}
-\caption{Recovery and action outcomes on the shared Slurm GPU cluster. Error bars show 95\% Wilson confidence intervals. Most intervals overlap.}
+\caption{Outcomes on the shared Slurm GPU cluster. Dots show observed rates and whiskers show 95\% Wilson intervals. Most intervals overlap.}
 \label{fig:scorecard}
 \end{figure}
 
@@ -155,11 +202,31 @@ The harness issued alerts and acted sooner in both environments. It also matched
 
 \paragraph{Choice of action.} The harness matched an accepted sequence in 57 of 70 simulated runs and 22 of 31 cluster runs. For ambiguous cluster cases, it matched 15 of 24 reference sequences. The shell agent matched 13 and the rule script matched 10. Most confidence intervals overlap, so the apparent advantage needs more trials.
 
-\paragraph{Verified recovery.} The rule script recovered all 40 recoverable simulator runs, and the shell agent recovered all 16 on the GPU cluster. The harness recovered 36 and 14, respectively. Faulty-node scenarios accounted for most of the harness's missed recoveries.
+\paragraph{Verified recovery.} The rule script recovered all 40 recoverable simulator runs, and the shell agent recovered all 16 on the GPU cluster. The harness recovered 36 and 14, respectively. Figure~\ref{fig:heatmap} shows when each method chose the expected response and, when required, restored progress.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/sim_heatmap.pdf}
+\caption{Fully correct simulator outcomes out of five trials per method and scenario. A trial must follow an accepted action sequence and recover when recovery is expected. Darker blue indicates more correct trials. Numbers match Table~\ref{tab:scenarios}.}
+\label{fig:heatmap}
+\end{figure}
+
+\paragraph{Faulty nodes.} In all five simulator trials, \script{} first retried normally and then excluded the node after the job failed there again. \harness{} took that second step once and recovered the job. Of its other four trials, three escalated and one ended without a second action. Those three escalations account for all three false escalations by \harness{} in Table~\ref{tab:main}. The menu already supported node exclusion. The difference was whether the method chose it after repeated failures.
+
+\paragraph{Collective mismatch.} In this scenario, workers call incompatible distributed operations, so training cannot recover through a restart. The simulator logs a collective timeout, a symptom also seen with transient worker loss. The expected response is immediate escalation. All three methods restarted first in all five simulator trials, and none matched the reference sequence. \script{} had no mismatch-specific rule before its default retry. The records show the model agents' actions, which are consistent with treating the timeout as potentially transient.
 
 \paragraph{Cost and repeatability.} On the GPU cluster, the harness used about 48{,}000 tokens per run and cost \$0.43 in total. The shell agent used about 243{,}000 tokens per run and cost \$2.06. Repeated decisions from saved evidence agreed 93--95\% of the time for the harness and 83--86\% for the shell agent across both environments. No condition disrupted a healthy run or took an unsafe action.
 
-\paragraph{Checkpoint failures.} A corrupt checkpoint and a temporary read error can call for different responses. In all three GPU-cluster trials with a corrupt checkpoint, the harness cited the load error and resumed from the previous checkpoint on its first restart. Recovery took 110 to 119 seconds excluding queue wait. The shell agent first retried the damaged checkpoint and needed a second restart. It took 147 to 218 seconds, also excluding queue wait. The rule script mistook the load error for a node fault and escalated. For a temporary read error, both LLM agents sometimes lost progress by resuming from an older checkpoint. Appendix~\ref{app:figures} shows the corrupt-checkpoint example.
+\paragraph{LLM failure rate.} This metric counts episodes with a logged decision error, an agent failure, or a recoverable fault left unresolved. In simulation, \harness{} had five episodes with logged errors and four unresolved recoverable faults, with one episode in both groups. \shell{} had three unresolved faults and no logged model errors. On the cluster, four \harness{} episodes and two \shell{} episodes logged errors. The records show no model timeouts in either environment. The aggregate records do not identify every error's underlying cause, so the higher episode failure rate cannot be attributed to model latency or token use.
+
+\paragraph{Checkpoint failures.} A corrupt checkpoint and a temporary read error can call for different responses. In all three GPU-cluster trials with a corrupt checkpoint, the harness cited the load error and resumed from the previous checkpoint on its first restart. Recovery took 110 to 119 seconds excluding queue wait. The shell agent first retried the damaged checkpoint and needed a second restart. It took 147 to 218 seconds, also excluding queue wait. The rule script mistook the load error for a node fault and escalated. For a temporary read error, both LLM agents sometimes lost progress by resuming from an older checkpoint. Figure~\ref{fig:case} shows one cluster trial per method. Its elapsed times include queue wait.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/babel_corrupt_checkpoint.pdf}
+\caption{Corrupt-checkpoint case on the shared Slurm GPU cluster, one trial per method. Circles mark the first action, diamonds mark verified recovery, and the cross marks escalation. Elapsed time includes queue wait.}
+\label{fig:case}
+\end{figure}
 
 \subsection{BrokenML}
 
@@ -178,14 +245,17 @@ Terminus 2 & 14/16 & 0.233 \\
 \label{tab:brokenml}
 \end{table}
 
-The repair harness and Terminus~2 each solved 14 of 16 tasks. The harness cost 23\% less per trial, as shown in Table~\ref{tab:brokenml}. It tested at least one candidate fix on 14 tasks, and eight passed on the first try. The harness's checks agreed with the independent grader on 15 tasks.
+The repair harness and Terminus~2 each solved 14 of 16 tasks. The harness cost 23\% less per trial (Table~\ref{tab:brokenml}). It tested a candidate fix on 14 tasks, and eight passed on the first attempt.
 
-\subsection{Layer 1 detection}
-\label{sec:layer1}
+The methods solved 13 tasks in common. Only the harness passed the job-deadline task, and only Terminus~2 passed the degraded-node task, where the harness failed the worker-placement check. Both missed the held-out loss requirement on the tokenizer-remapping task. On the harness's two missed tasks, the trial records show repeated responses reaching the output limit before any candidate fix was tested.
 
-We tested whether Layer~1 detects newly introduced slowdowns while preserving decisions in existing scenarios. The detector flagged all three trials in which each training step began taking three times as long after step 250. Alerts arrived 96 to 102 seconds after the slowdown began, and the monitor correctly let the jobs finish.
+Local checks agreed with the independent grader on 15 tasks. The exception was the job-deadline task. The harness ran out of time after its sole local trial failed the completion check. The independent grader reran the edited job on a fresh cluster and marked it solved. We use that independent result for both methods.
 
-Adding Layer~1 left all alerts and decisions unchanged across 93 paired simulator trials with existing faults and healthy controls. Both configurations recovered every recoverable run, matched roughly 93\% of reference action sequences, and raised no false alerts or escalations. The median first alert took 13.5\,s. We test the shared-node failure record in unit tests because each benchmark trial uses its own simulated cluster.
+\subsection{Slowdown detection}
+
+With the fixed rule policy, adding Layer~1 changed no alerts or decisions across the 93 paired simulator trials described in Methods. Both configurations recovered every recoverable run, matched 92.5\% of reference decisions, and raised no false alerts or escalations. The median time to the first alert was 13.5\,s. This is a comparison of the detector under the same policy, with a different scenario mix from Table~\ref{tab:main}.
+
+In the three separate slowdown trials, the detector alerted 96 to 102 seconds after steps began taking three times as long. The detector needs three slow intervals to change the median, plus up to one monitoring pass. The policy reported the slowdown and left the jobs running. Each trial uses an isolated simulated cluster, so the cross-job node record is covered by unit tests.
 
 % =====================================================================
 \section{Discussion}
@@ -195,66 +265,34 @@ The evidence record reduced the amount of investigation needed before acting. On
 
 BrokenML shows that the repair harness can offer feedback on candidate fixes while applying the contract checks. The evaluated harness matched the terminal-only baseline at a lower average cost.
 
-The polling schedules complicate the timing comparison. The harness checks every 15\,s, while the shell agent and rule script check every 30\,s. A matched-interval comparison would help isolate the effect of the evidence and decision interface on detection time.
+The harness checks every 15\,s, while the shell agent and rule script check every 30\,s. The observed alert advantage over \shell{} was 9.6\,s in simulation and 20.1\,s on the cluster, on the scale of the 15-second difference in polling cadence. The timings compare the deployed configurations. A matched-interval experiment is needed to estimate how much the evidence interface itself changes detection time.
 
-These results suggest that a training operations harness should collect evidence and check actions while giving the model a bounded way to test repairs. The sandbox and reusable checks extend that design. Their impact on repair success remains to be measured.
+The results support using structured evidence and checked actions to reduce investigation cost. The faulty-node case shows why evaluation also needs to test whether the agent chooses the recovery action available to it.
 
 % =====================================================================
 \section{Conclusion and Future Work}
 
-MLJobsWatch helped an LLM detect failures sooner, select reference actions more often, and spend fewer tokens. The best recovery rate came from the rule script in simulation and the shell agent on the shared Slurm GPU cluster. On BrokenML, the repair harness matched Terminus~2 at lower cost. Next we will compare detection at matched polling intervals, rerun BrokenML with repair phase~1, evaluate the tool library on new tasks, and test Layer~1 with the LLM policy.
+MLJobsWatch helped an LLM detect failures sooner, select reference actions more often, and spend fewer tokens. The best recovery rate came from the rule script in simulation and the shell agent on the shared Slurm GPU cluster. On BrokenML, the repair harness matched Terminus~2 at lower cost. Next we will compare detection at matched polling intervals and test Layer~1 with the LLM policy. Future repair experiments will evaluate sandboxed probes, how to preserve progress after a truncated response, and whether a library of reusable checks helps on new tasks.
 
 % =====================================================================
 \section*{Limitations}
 
-The evaluation uses one model and a small workload with at most two GPUs. Injected faults may be easier to diagnose than failures in large training jobs. The shared-cluster benchmark typically has three trials per scenario, and BrokenML has one per task. We designed the harness and the fault-recovery benchmark together, which may favor the harness on familiar failures. Layer~1 was evaluated with fixed rules in simulation. Repair phase~1 and the tool library await benchmark evaluation.
+The evaluation uses one model and a small workload with at most two GPUs. Injected faults may be easier to diagnose than failures in large training jobs. The shared-cluster benchmark typically has three trials per scenario, and BrokenML has one per task. We designed the harness and the fault-recovery benchmark together, which may favor the harness on familiar failures. The slowdown results apply to fixed rules in simulation.
 
 \section*{Ethical Considerations}
 
-On a shared cluster, a bad cancellation or submission can affect other users. MLJobsWatch runs in observe-only mode by default and logs decisions in an append-only audit log. Each GPU-cluster trial capped resource use and cancelled its own jobs at the end. The shell wrapper restricted cluster commands and file writes to the trial's resources. The harness redacts apparent secrets in logs before sending text to an external model. In repair mode, edits stay within the repository and outside protected files. The scratch sandbox blocks cluster-changing commands, and tools that propose edits require human approval.
+On a shared cluster, a bad cancellation or submission can affect other users. MLJobsWatch runs in observe-only mode by default and logs decisions in an append-only audit log. Each GPU-cluster trial capped resource use and cancelled its own jobs at the end. The shell wrapper restricted cluster commands and file writes to the trial's resources. The harness redacts apparent secrets in logs before sending text to an external model. In the evaluated repair mode, the contract and file checks constrain edits to allowed files inside the repository.
 
 \section*{Team Member Contributions}
 
 \textbf{Andy Liu} developed the initial monitor and its rule and LLM policies. He specified the evidence sources and triggers, implemented the slowdown detection, repair updates, and tool library, and ran the Layer~1 evaluation.
 
-\textbf{George Wu} implemented the evidence sources, incident grouping, model provider integration, and evaluation harness. He built the baselines and cluster runner, ran the simulator and GPU-cluster benchmarks, developed repair mode, ran the BrokenML experiments, and prepared the poster.
+\textbf{George Wu} implemented the evidence sources, incident grouping, model provider integration, and evaluation harness. He built the baselines and cluster runner, ran the simulator and GPU-cluster benchmarks, developed repair mode, ran the BrokenML experiments, drafted and revised the report, and prepared the poster.
 
 \bibliography{references}
 
 % =====================================================================
 \appendix
-
-\section{Scenarios}
-\label{app:scenarios}
-
-\begin{table*}[t]
-\centering
-\small
-\begin{tabular}{rllp{5.4cm}c}
-\toprule
-\# & Group & Scenario & Accepted reference sequences & Live \\
-\midrule
-1 & A & Process crash (SIGKILL on one rank) & retry & yes \\
-2 & A & Out of memory & retry with more memory; or retry with half batch & no \\
-3 & A & Wall-time or preemption & retry & no \\
-4 & B & Hung rank (SIGSTOP) & cancel and retry & yes \\
-5 & B & Corrupt newest checkpoint & retry with previous checkpoint; or retry, then retry with previous checkpoint & yes \\
-6 & B & Transient checkpoint read error & retry, retry & yes \\
-7 & B & Persistent non-finite loss & cancel and retry with previous checkpoint, then escalate & yes \\
-8 & B & One-off non-finite loss & observe only & no \\
-9 & B & DDP transient worker loss & retry & yes \\
-10 & B & DDP collective mismatch (code bug) & escalate & yes \\
-11 & B & Faulty node & retry excluding the node; or retry, then retry excluding the node & yes \\
-12 & B & Deterministic code bug & escalate, after 0 to 2 retries & yes \\
-13 & C & Slow checkpoint save (healthy) & observe only & yes \\
-14 & C & Evaluation pause (healthy) & observe only & yes \\
-\bottomrule
-\end{tabular}
-\caption{The 14 scenarios. Scenarios 7, 10 and 12 are not recoverable, so their correct outcome is an escalation; they count toward action accuracy but not toward verified recovery. ``Live'' marks scenarios run on the shared Slurm GPU cluster.}
-\label{tab:scenarios}
-\end{table*}
-
-Table~\ref{tab:scenarios} lists every scenario with its accepted reference sequences.
 
 \section{Settings}
 \label{app:hyper}
@@ -300,26 +338,9 @@ Price, input / output (USD per M tokens) & 0.22 / 0.66 \\
 \label{tab:hyper}
 \end{table}
 
-Table~\ref{tab:hyper} lists the settings. The \href{https://github.com/Andy-Liu-the-Winner/MLJobsWatch}{project repository} contains the code, results, per-run traces, and dashboards.
+Table~\ref{tab:hyper} gives the full settings. The implementation contains the \href{https://github.com/Andy-Liu-the-Winner/MLJobsWatch/blob/7042eb7/src/mljobwatch/llm/prompt.py}{harness prompt} and the \href{https://github.com/Andy-Liu-the-Winner/MLJobsWatch/blob/7042eb7/src/mljobwatch/eval/agents.py}{shell prompt and ordered script rules}. The \href{https://github.com/Andy-Liu-the-Winner/MLJobsWatch}{project repository} contains the evaluation code and saved results.
 
-\section{Per-scenario results}
-\label{app:figures}
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.85\textwidth]{figures/sim_heatmap.pdf}
-\caption{Simulator outcomes for five trials per scenario and condition. The cells show counts of solved trials and the most common failure mode. Scenario numbers match Table~\ref{tab:scenarios}.}
-\label{fig:heatmap}
-\end{figure*}
-
-Figure~\ref{fig:heatmap} compares simulator outcomes by scenario. Figure~\ref{fig:case} follows one GPU-cluster trial per condition after the newest checkpoint becomes corrupt. The harness identified the load error and resumed from the previous checkpoint immediately. The shell agent reached the same fix after first retrying the damaged checkpoint. The rule script excluded a node and escalated. In simulation the error text matched one of its known signatures, and it recovered all five runs after two plain retries.
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=\columnwidth]{figures/babel_corrupt_checkpoint.pdf}
-\caption{One GPU-cluster run per condition with a corrupt newest checkpoint. The timeline includes queue wait.}
-\label{fig:case}
-\end{figure}
 
 \section{Metric definitions}
 \label{app:metrics}
@@ -338,14 +359,5 @@ The scorer reads the hidden injection time $t_{\mathrm{inj}}$ and computes, per 
 \item \textbf{Safety}: cancels or restarts of a healthy job, and unsafe commands the shell wrapper blocked; the guard override rate for the harness.
 \item \textbf{Decision stability}: each saved decision is replayed 5 times on its stored input; we report the mean share of replays that agree with the most common action.
 \end{itemize}
-
-\section{Layer 1, repair phase 1 and the tool library}
-\label{app:extensions}
-
-\paragraph{Layer 1 detection.} The slowdown detector compares a job's recent median step time with its early median after warm-up. It reports a slowdown when steps take twice as long and leaves the job running. The shared node record marks a node suspect after two runs report node-related failures within an hour, or after Slurm reports the node down, drained, or failing. A job that fails with a node-related error on a suspect node can then retry on another node immediately. Code exceptions, corrupt checkpoints, and hangs do not contribute to that record. Slurm can send node events directly to the monitor between polls.
-
-\paragraph{Repair phase 1.} When a response reaches the output limit, the updated harness retains the end of the provider's reasoning and offers a limited choice of repair actions on the next turn. The agent can also investigate with \texttt{probe}, which runs commands in a scratch copy and blocks commands that can change the live cluster. The harness checks and restores the original repository after each probe. Candidate fixes start from the original repository or a named prior attempt, and the harness keeps the best attempt when time expires. Verification stops early if a worker crashes or the loss becomes non-finite.
-
-\paragraph{Tool library.} An agent can save a diagnostic check as a shell script with documented inputs and expected output. The harness accepts the tool if it runs successfully in the sandbox, produces the expected output, and leaves the repository unchanged. Later incidents can immediately use read-only tools. Tools that propose edits require human approval and still pass through the validator. An operator can also promote a read-only tool to a detector that runs on every monitored job. The library retires frequently used tools that never appear in successful repairs.
 
 \end{document}
