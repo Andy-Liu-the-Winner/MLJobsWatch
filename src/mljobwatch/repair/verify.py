@@ -157,6 +157,7 @@ async def run_and_verify(
     fail_fast: bool = True,
     crash_grace_s: float = 20,
     nonfinite_min: int = 3,
+    repo_root: str = "/ops",
 ) -> VerifyResult:
     res = VerifyResult(ok=False)
     ev: list[str] = []
@@ -254,7 +255,8 @@ async def run_and_verify(
                                 "all COMPLETED 0:0" if finals and not bad else f"{bad or finals or 'state unknown'}"))
     await log(f"ocb logs {main_id}", f"ocb logs {main_id}", 60, 5000)
 
-    code, cfg = await ex.run(f"cat /ops/jobs/{job}/train.yaml 2>/dev/null", 15)
+    job_yaml = shlex.quote(f"{repo_root.rstrip('/')}/jobs/{job}/train.yaml")
+    code, cfg = await ex.run(f"cat {job_yaml} 2>/dev/null", 15)
     steps = _yaml_int(cfg, "steps")
     eval_every = _yaml_int(cfg, "eval_every")
     code, mout = await ex.run(f"python3 -c {shlex.quote(_METRICS_PY)} /shared/metrics/{main_id}", 30)

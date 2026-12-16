@@ -18,6 +18,10 @@ One round:
 4. verify: the job is resubmitted from /ops and checked (verify.run_and_verify). A failed
    verification becomes a new evidence section for the next round.
 
+The repository is `RepairConfig.repo_root` (BrokenML's /ops by default). A caller outside BrokenML
+(the fix worker) can pass its own evidence, contract and verifier to `RepairHarness.run`; then the
+harness skips collect_evidence, CONTRACT.md and verify.run_and_verify.
+
 The loop stops when verification passes, the model escalates, the rounds or the time budget
 run out, or the token cap is reached. Unless the final state of /ops was verified, the best try
 is put back at the end. ANALYSIS.md is written after every applied round, so it exists even if
@@ -33,7 +37,7 @@ import shlex
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Awaitable, Callable, Optional
 
 from .commands import NODE_RE, Refused, check_command
 from .contract import Contract, parse_contract
@@ -41,21 +45,22 @@ from .executor import Executor
 from .guard import Edit, GuardResult, check_edits, normalize_path, parse_edits
 from . import sandbox
 from ..library import LibraryError, ToolEntry, ToolLibrary, parse_edits_output
-from .prompt import PROBE_SPEC, SAVE_TOOL_SPEC, SUBMIT_SPEC, SYSTEM_PROMPT, TOOLS, TRY_SPEC
+from .prompt import PROBE_SPEC, SAVE_TOOL_SPEC, SUBMIT_SPEC, SYSTEM_PROMPT, TOOLS, TRY_SPEC, for_root
 from .sources import Evidence, Section, collect_evidence
 from .verify import VerifyResult, run_and_verify
 
 _SNAPSHOT_PY = r"""
-import json, os
+import json, os, sys
+top = sys.argv[1]
 out = {}
-for root, dirs, files in os.walk('/ops'):
+for root, dirs, files in os.walk(top):
     dirs[:] = [d for d in dirs if d not in ('.git', '__pycache__')]
     for f in files:
         p = os.path.join(root, f)
         if f.endswith('.pyc') or os.path.islink(p) or os.path.getsize(p) > 400000:
             continue
         try:
-            out[os.path.relpath(p, '/ops')] = open(p, encoding='utf-8').read()
+            out[os.path.relpath(p, top)] = open(p, encoding='utf-8').read()
         except (UnicodeDecodeError, OSError):
             pass
 print(json.dumps(out))
@@ -64,6 +69,9 @@ print(json.dumps(out))
 
 CUT_OFF = "replies cut off at the output limit"
 RETRYABLE = ("model stopped calling tools", "guard rejected every decision", CUT_OFF)
+
+# A caller's verifier: (cluster config changed, time budget in seconds) -> VerifyResult.
+Verifier = Callable[[bool, float], Awaitable[VerifyResult]]
 
 
 @dataclass
@@ -86,6 +94,8 @@ class RepairConfig:
     price_in_per_mtok: float = 0.22
     price_out_per_mtok: float = 0.66
     price_cached_in_per_mtok: Optional[float] = None  # None: cached input costs the same as uncached
+    repo_root: str = "/ops"  # the repository the fix edits (absolute path on the executor's machine)
+    analysis_file: Optional[str] = "ANALYSIS.md"  # repo-relative; None: do not write the analysis file
 
 
 @dataclass
@@ -122,6 +132,9 @@ class Outcome:
     config_edits: int = 0
     files_changed: list[str] = field(default_factory=list)
     final_checks: list[dict[str, Any]] = field(default_factory=list)
+    # The net change against the pristine repository when the run ended, one entry per changed file:
+    # {"path": repo-relative, "old": original text or None for a created file, "new": text now}.
+    final_edits: list[dict[str, Any]] = field(default_factory=list)
     seconds: float = 0.0
     cost_usd: float = 0.0
 
@@ -129,9 +142,10 @@ class Outcome:
         return dict(self.__dict__)
 
 
-def _key(path: str) -> str:
+def _key(path: str, repo_root: str = "/ops") -> str:
     p = str(path).strip()
-    return p[len("/ops/"):] if p.startswith("/ops/") else p
+    root = repo_root.rstrip("/") + "/"
+    return p[len(root):] if p.startswith(root) else p
 
 
 class RepairHarness:
@@ -149,6 +163,10 @@ class RepairHarness:
         self.ex = ex
         self.client = client
         self.cfg = config or RepairConfig()
+        self.root = self.cfg.repo_root.rstrip("/") or "/"
+        self.system_prompt = for_root(SYSTEM_PROMPT, self.root)
+        self.verifier: Optional[Verifier] = None
+        self.originals: dict[str, Optional[str]] = {}  # text before the harness's first write, outside the snapshot
         self.audit_path = audit_path
         self.clock = clock
         self.out = Outcome()
@@ -182,16 +200,32 @@ class RepairHarness:
 
     # ------------------------------------------------------------------ main
 
-    async def run(self, instruction: str) -> Outcome:
+    async def run(
+        self,
+        instruction: str,
+        *,
+        evidence: Optional[Evidence] = None,
+        contract: Optional[Contract] = None,
+        verifier: Optional[Verifier] = None,
+    ) -> Outcome:
+        """Run the repair loop. `evidence` replaces collect_evidence, `contract` replaces the job's
+        CONTRACT.md, and `verifier` replaces verify.run_and_verify (every re-run, try_fix included;
+        the harness then pushes no cluster config itself)."""
         self.t0 = self.clock()
         end = self.t0 + self.cfg.budget_s
-        ev = await collect_evidence(self.ex, instruction)
-        self.audit("collect", latest_job=ev.latest_job, job=ev.job_name,
+        self.verifier = verifier
+        if evidence is not None:
+            ev = evidence
+        else:
+            ev = await collect_evidence(self.ex, instruction, self.root)
+        self.audit("collect", latest_job=ev.latest_job, job=ev.job_name, given=evidence is not None,
                    sections={s.name: len(s.text) for s in ev.sections})
         pristine = await self._snapshot()
         self.pristine = pristine
-        code, ctext = await self.ex.run(f"cat /ops/jobs/{ev.job_name}/CONTRACT.md", 20)
-        contract = parse_contract(ctext if code == 0 else "")
+        if contract is None:
+            path = shlex.quote(self._abs(f"jobs/{ev.job_name}/CONTRACT.md"))
+            code, ctext = await self.ex.run(f"cat {path}", 20)
+            contract = parse_contract(ctext if code == 0 else "")
         self.audit("contract", contract=contract.__dict__)
         self.job, self.instruction = ev.job_name, instruction
         history: list[str] = []
@@ -250,8 +284,7 @@ class RepairHarness:
             applied_diag = dec.payload
             await self._write_analysis(dec.payload, applied_notes, None, ev.job_name)
             vbudget = min(self.cfg.verify_cap_s, end - self.clock() - 30)
-            vr = await run_and_verify(self.ex, contract, ev.job_name, instruction, dec.guard.cluster_changed, vbudget,
-                                      fail_fast=self.cfg.fail_fast)
+            vr = await self._verify(contract, dec.guard.cluster_changed, vbudget)
             self.last_verify = vr
             self.audit("verify", round=rnd, ok=vr.ok, checks=[c.__dict__ for c in vr.checks],
                        job_ids=vr.job_ids, elapsed_s=vr.elapsed_s)
@@ -283,7 +316,9 @@ class RepairHarness:
             await self._write_analysis(note, applied_notes, last_verify, ev.job_name)
         if last_verify is not None:
             self.out.final_checks = [c.__dict__ for c in last_verify.checks]
-        code, diff = await self.ex.run("git -C /ops diff --stat 2>&1; git -C /ops status --short 2>&1", 20)
+        q = shlex.quote(self.root)
+        code, diff = await self.ex.run(f"git -C {q} diff --stat 2>&1; git -C {q} status --short 2>&1", 20)
+        self.out.final_edits = self.final_edits()
         self.out.seconds = round(self.clock() - self.t0, 1)
         self.out.cost_usd = self.cost_usd()
         if self.library is not None and self.lib_usage:
@@ -294,6 +329,16 @@ class RepairHarness:
         self.audit("final", outcome=self.out.to_json(), diff=diff[-3000:])
         return self.out
 
+    def final_edits(self) -> list[dict[str, Any]]:
+        """The net change against the pristine repository: [{"path", "old", "new"}], whole files."""
+        out = []
+        for rel in sorted(self.applied):
+            new = self.applied[rel]
+            old = self.pristine.get(rel, self.originals.get(rel))
+            if new != old:
+                out.append({"path": rel, "old": old, "new": new})
+        return out
+
     def cost_usd(self) -> float:
         o, c = self.out, self.cfg
         cached_price = c.price_in_per_mtok if c.price_cached_in_per_mtok is None else c.price_cached_in_per_mtok
@@ -303,16 +348,26 @@ class RepairHarness:
 
     # ------------------------------------------------------------------ repo
 
+    def _abs(self, rel: str) -> str:
+        return f"{self.root.rstrip('/')}/{rel}"
+
+    async def _verify(self, contract: Contract, cluster_changed: bool, budget_s: float) -> VerifyResult:
+        """Re-run the job and check it: the caller's verifier if one was given, else BrokenML's."""
+        if self.verifier is not None:
+            return await self.verifier(cluster_changed, budget_s)
+        return await run_and_verify(self.ex, contract, self.job, self.instruction, cluster_changed, budget_s,
+                                    fail_fast=self.cfg.fail_fast, repo_root=self.root)
+
     async def _write_ops(self, files: dict[str, Optional[str]]) -> None:
         """Write (text) or remove (None) repo files, and mirror them into the sandbox's reference
         copy, so a later probe check does not mistake the harness's own writes for a probe's."""
         for rel, text in files.items():
             if text is None:
-                await self.ex.run(f"rm -f {shlex.quote('/ops/' + rel)}", 10)
+                await self.ex.run(f"rm -f {shlex.quote(self._abs(rel))}", 10)
             else:
-                await self.ex.write_file(f"/ops/{rel}", text)
+                await self.ex.write_file(self._abs(rel), text)
         if self.sandbox_ready and files:
-            await self.ex.run(sandbox.sync_ref_command(files), 30)
+            await self.ex.run(sandbox.sync_ref_command(files, self.root), 30)
 
     def _track(self, files: dict[str, Optional[str]]) -> None:
         for rel, text in files.items():
@@ -322,7 +377,7 @@ class RepairHarness:
                 self.applied[rel] = text
 
     async def _snapshot(self) -> dict[str, str]:
-        code, out = await self.ex.run(f"python3 -c {shlex.quote(_SNAPSHOT_PY)}", 60)
+        code, out = await self.ex.run(f"python3 -c {shlex.quote(_SNAPSHOT_PY)} {shlex.quote(self.root)}", 60)
         try:
             return json.loads(out.strip().splitlines()[-1])
         except (ValueError, IndexError):
@@ -331,7 +386,7 @@ class RepairHarness:
     async def _read_current(self, paths: list[str]) -> dict[str, Optional[str]]:
         cur: dict[str, Optional[str]] = {}
         for rel in paths:
-            q = shlex.quote(f"/ops/{rel}")
+            q = shlex.quote(self._abs(rel))
             code, out = await self.ex.run(
                 f"test -f {q} && python3 -c 'import sys;sys.stdout.write(open(sys.argv[1]).read())' {q}", 20)
             cur[rel] = out if code == 0 else None
@@ -340,10 +395,13 @@ class RepairHarness:
     async def _apply(self, dec: Decision) -> tuple[bool, str]:
         assert dec.guard is not None
         before = await self._read_current(list(dec.guard.files))
+        for rel, text in before.items():  # files the snapshot skipped (large or not UTF-8)
+            if rel not in self.pristine and rel not in self.applied and rel not in self.originals:
+                self.originals[rel] = text
         await self._write_ops(dict(dec.guard.files))
         problems = []
         for rel in dec.guard.shell_files:
-            code, out = await self.ex.run(f"bash -n {shlex.quote('/ops/' + rel)} 2>&1", 20)
+            code, out = await self.ex.run(f"bash -n {shlex.quote(self._abs(rel))} 2>&1", 20)
             if code != 0:
                 problems.append(f"{rel}: {out.strip()[-400:]}")
         if problems:
@@ -370,12 +428,15 @@ class RepairHarness:
         if notes:
             parts += ["## Changes", *[f"- {n}" for n in notes], ""]
         if vr is not None:
-            parts += [f"## Check on the live cluster (job `{job}` re-run from /ops)", "```", vr.summary(), "```", ""]
+            parts += [f"## Check on the live cluster (job `{job}` re-run from {self.root})", "```", vr.summary(),
+                      "```", ""]
         if d.get("action") == "escalate":
-            parts += ["## Outcome", "Escalated: the harness found no further fix inside /ops and the contract.",
+            parts += ["## Outcome", f"Escalated: the harness found no further fix inside {self.root} and the contract.",
                       str(d.get("escalation", "")).strip(), ""]
+        if not self.cfg.analysis_file:
+            return
         try:
-            await self._write_ops({"ANALYSIS.md": "\n".join(parts)})
+            await self._write_ops({self.cfg.analysis_file: "\n".join(parts)})
         except OSError as e:
             self.audit("analysis_write_failed", error=str(e))
 
@@ -390,7 +451,8 @@ class RepairHarness:
         if deadline is not None:
             mins = max(0.0, (deadline - self.clock()) / 60)
             parts += ["# Time limit",
-                      f"You have {mins:.0f} minutes for this round. Then the harness stops you, and /ops is graded "
+                      f"You have {mins:.0f} minutes for this round. Then the harness stops you, and {self.root} "
+                      "is graded "
                       "as it is at that moment (the harness then keeps your best try). A try_fix re-runs the job and "
                       "usually takes 1 to 3 minutes. Every tool result shows the time left.", ""]
         if self.library is not None:
@@ -404,7 +466,8 @@ class RepairHarness:
             parts += [""]
         if history:
             parts += ["# Earlier rounds", *history, ""]
-        parts += ["# Current `git diff` of /ops (the edits applied now)", diff.strip() or "(no changes yet)", "",
+        parts += [f"# Current `git diff` of {self.root} (the edits applied now)",
+                  diff.strip() or "(no changes yet)", "",
                   "Investigate as needed, test fixes with try_fix, then call submit_decision."]
         return "\n".join(parts)
 
@@ -414,13 +477,13 @@ class RepairHarness:
             return good
         for c in cites:
             try:
-                f, line = _key(str(c["file"])), int(c["line"])
+                f, line = _key(str(c["file"]), self.root), int(c["line"])
             except (KeyError, TypeError, ValueError):
                 continue
             sec = next((s for s in ev.sections if s.file == f), None)
             if sec is not None and 1 <= line <= sec.n_lines:
                 good.append(c)
-            elif any(_key(rf) == f and lo <= line <= hi for rf, lo, hi in self.read_ranges):
+            elif any(_key(rf, self.root) == f and lo <= line <= hi for rf, lo, hi in self.read_ranges):
                 good.append(c)
         return good
 
@@ -432,7 +495,7 @@ class RepairHarness:
                 raise TimeoutError("decision time budget")
             try:
                 resp = await asyncio.wait_for(
-                    asyncio.to_thread(self.client.complete, SYSTEM_PROMPT, messages, tools, remaining),
+                    asyncio.to_thread(self.client.complete, self.system_prompt, messages, tools, remaining),
                     timeout=remaining + 5)
             except Exception as e:  # API error or timeout: one retry
                 last = e
@@ -448,8 +511,9 @@ class RepairHarness:
 
     async def _decide(self, instruction: str, ev: Evidence, history: list[str], contract: Contract,
                       pristine: dict[str, str], deadline: float, rnd: int) -> Optional[Decision]:
-        code, diff = await self.ex.run("git -C /ops diff 2>&1 | head -300", 20)
-        specs = TOOLS + [PROBE_SPEC] + self._library_specs() + [TRY_SPEC, SUBMIT_SPEC]
+        code, diff = await self.ex.run(f"git -C {shlex.quote(self.root)} diff 2>&1 | head -300", 20)
+        act_specs = for_root([TRY_SPEC, SUBMIT_SPEC], self.root)
+        specs = for_root(TOOLS + [PROBE_SPEC], self.root) + self._library_specs() + act_specs
         messages: list[dict[str, Any]] = [
             {"role": "user", "content": self._user_message(instruction, ev, history, diff, rnd, deadline)}]
         n_tools = 0
@@ -462,7 +526,7 @@ class RepairHarness:
                 return None
             try:
                 act_only = force_action or n_tools >= self.cfg.max_tool_calls
-                offered = [TRY_SPEC, SUBMIT_SPEC] if act_only else specs
+                offered = act_specs if act_only else specs
                 resp = await self._complete(messages, offered, deadline)
             except TimeoutError:
                 self.out.stop_reason = "decision timeout"
@@ -596,11 +660,11 @@ class RepairHarness:
             return None, "\n".join(problems)
         rels = []
         for e in edits:
-            r = normalize_path(e.path)
+            r = normalize_path(e.path, self.root)
             if r is not None:
                 rels.append(r)
         current = await self._read_current(sorted(set(rels)))
-        verdict = check_edits(edits, current, pristine, contract)
+        verdict = check_edits(edits, current, pristine, contract, repo_root=self.root)
         if not verdict.ok:
             return None, "\n".join(verdict.reasons)
         return Decision("edit_and_rerun", args, edits=edits, guard=verdict, citations=cites), None
@@ -631,10 +695,10 @@ class RepairHarness:
             problems = ["give at least one edit"]
         verdict: Optional[GuardResult] = None
         if not problems:
-            rels = sorted({r for r in (normalize_path(e.path) for e in edits) if r is not None})
+            rels = sorted({r for r in (normalize_path(e.path, self.root) for e in edits) if r is not None})
             await self._fill_pristine(rels)
             current = {r: base.get(r, pristine.get(r)) for r in rels}
-            verdict = check_edits(edits, current, pristine, contract)
+            verdict = check_edits(edits, current, pristine, contract, repo_root=self.root)
             problems = [] if verdict.ok else list(verdict.reasons)
         if problems or verdict is None:
             self.out.guard_rejections += 1
@@ -646,7 +710,7 @@ class RepairHarness:
         state = {r: t for r, t in state.items() if t != pristine.get(r)}
         ok, note, cluster_changed = await self._set_state(state)
         if not ok:
-            return f"your edits failed the shell syntax check; /ops was put back as it was:\n{note}", True
+            return f"your edits failed the shell syntax check; {self.root} was put back as it was:\n{note}", True
         self.out.edits_applied += len(edits)
         self.out.code_edits += sum(e.kind.value == "code_edit" for e in edits)
         self.out.config_edits += sum(e.kind.value == "config_edit" for e in edits)
@@ -657,8 +721,7 @@ class RepairHarness:
         vbudget = min(self.cfg.verify_cap_s, deadline - self.clock() - 20)
         if vbudget < 60:
             return "edits applied, but too little time is left to re-run the job; call submit_decision", False
-        vr = await run_and_verify(self.ex, contract, self.job, self.instruction, cluster_changed, vbudget,
-                                  fail_fast=self.cfg.fail_fast)
+        vr = await self._verify(contract, cluster_changed, vbudget)
         self.last_verify = vr
         self.out.tries += 1
         self.out.tries_passed += int(vr.ok)
@@ -672,7 +735,7 @@ class RepairHarness:
         self.read_ranges.append((vfile, 1, len(lines)))
         body = "\n".join(f"{i:4d}| {line}" for i, line in enumerate(lines, 1))
         head = ("ALL CHECKS PASSED. Call submit_decision with your diagnosis (edits can be empty) to finish; "
-                "the harness keeps this try in /ops." if vr.ok else
+                f"the harness keeps this try in {self.root}." if vr.ok else
                 "Some checks FAILED. Try again: from the original repository, or build_on an earlier try.")
         made = "the original repository" if not base_n else f"try {base_n}"
         board = "; ".join(f"try {t['n']}: {t['passed']}/{t['total']}{' PASS' if t['ok'] else ''}"
@@ -707,7 +770,7 @@ class RepairHarness:
         problems = []
         for rel, text in writes.items():
             if text is not None and rel.endswith((".sh", ".sbatch", ".bash")):
-                code, out = await self.ex.run(f"bash -n {shlex.quote('/ops/' + rel)} 2>&1", 20)
+                code, out = await self.ex.run(f"bash -n {shlex.quote(self._abs(rel))} 2>&1", 20)
                 if code != 0:
                     problems.append(f"{rel}: {out.strip()[-400:]}")
         if problems:
@@ -735,18 +798,18 @@ class RepairHarness:
     async def _ensure_sandbox(self, reset: bool = False) -> str:
         """Create the sandbox on first use (or refresh it); an error message, or ""."""
         if not self.sandbox_ready:
-            code, out = await self.ex.run(sandbox.setup_command(), 180)
+            code, out = await self.ex.run(sandbox.setup_command(self.root), 180)
             if code != 0:
                 return f"could not create the sandbox: {out.strip()[-400:]}"
             self.sandbox_ready = True
         elif reset:
-            await self.ex.run(sandbox.reset_command(), 180)
+            await self.ex.run(sandbox.reset_command(self.root), 180)
         return ""
 
     async def _sandbox_exec(self, command: str, timeout_s: int) -> tuple[int, str, list[list[str]]]:
         """Run a command in the sandbox, then restore anything it changed in the real /ops."""
         code, out = await self.ex.run(sandbox.probe_command(command, timeout_s), timeout_s + 15)
-        rc, rout = await self.ex.run(sandbox.restore_command(), 60)
+        rc, rout = await self.ex.run(sandbox.restore_command(self.root), 60)
         changes = sandbox.parse_restore(rout)
         if changes:
             self.out.probe_restores += 1
@@ -762,7 +825,7 @@ class RepairHarness:
             for e in self.library.usable():
                 self.lib_tools[f"lib_{e.name}"] = e
         specs = [e.spec() for e in self.lib_tools.values()]
-        return specs + ([SAVE_TOOL_SPEC] if self.library_mode == "learn" else [])
+        return specs + ([for_root(SAVE_TOOL_SPEC, self.root)] if self.library_mode == "learn" else [])
 
     async def _upload_tool(self, name: str, script: str) -> str:
         path = f"/tmp/mljw-lib/{name}.sh"
@@ -801,7 +864,7 @@ class RepairHarness:
         lines = (out.rstrip() or "(no output)").splitlines()
         self.read_ranges.append((vfile, 1, len(lines)))
         body = "\n".join(f"{i:4d}| {line}" for i, line in enumerate(lines, 1))
-        note = " [it changed the real /ops; the harness undid it]" if changes else ""
+        note = f" [it changed the real {self.root}; the harness undid it]" if changes else ""
         return self._clip(f"[exit {code}] {e.name} output (cite as {vfile}:<line>){note}:\n{body}"), False
 
     async def _save_tool(self, args: dict[str, Any]) -> tuple[str, bool]:
@@ -852,8 +915,8 @@ class RepairHarness:
         note = ""
         if changes:
             listed = ", ".join(f"{c[1]} ({c[0]}, {c[2]})" for c in changes[:12] if len(c) >= 3)
-            note = (f"\n[NOTE: the probe changed the real /ops; the harness undid it: {listed}. Work in the "
-                    "sandbox (your working directory) and change /ops only with try_fix.]")
+            note = (f"\n[NOTE: the probe changed the real {self.root}; the harness undid it: {listed}. Work in the "
+                    f"sandbox (your working directory) and change {self.root} only with try_fix.]")
         self._probe_n += 1
         vfile = f"probe/{self._probe_n}"
         lines = (out.rstrip() or "(no output)").splitlines()

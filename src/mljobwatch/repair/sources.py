@@ -8,7 +8,7 @@ workstation, plus a sixth view of the repository the fix must change.
 | training  | the bug report and symptom, the latest job's logs and per-rank metrics        |
 | process   | bootstrap stack dumps (py-spy, Flight Recorder); a live dump if still running |
 | storage   | free space of /shared and the checkpoint volume, checkpoint directories       |
-| repo      | /ops file list, git status, CONTRACT.md, RUNBOOK.md, the job's config/scripts |
+| repo      | /ops (repo_root) file list, git status, CONTRACT.md, RUNBOOK.md, the job's config/scripts |
 
 Each section becomes a numbered "evidence file" (`evidence/<source>`), so the LLM can cite
 its lines, exactly like the monitor's log excerpts.
@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 import shlex
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Mapping, Optional
 
 from .executor import Executor
 
@@ -51,6 +51,14 @@ class Evidence:
     latest_job: Optional[str] = None
     job_name: str = "train"
 
+    @classmethod
+    def from_sections(cls, job_name: str, sections: Mapping[str, str],
+                      latest_job: Optional[str] = None) -> "Evidence":
+        """Evidence built by the caller (e.g. from a fix ticket) instead of `collect_evidence`.
+        Each item becomes the section `evidence/<name>`, in the mapping's order."""
+        return cls(sections=[Section(str(n), str(t)) for n, t in sections.items()],
+                   latest_job=latest_job, job_name=job_name)
+
     def get(self, name: str) -> Optional[Section]:
         return next((s for s in self.sections if s.name == name), None)
 
@@ -72,8 +80,9 @@ async def _block(ex: Executor, title: str, cmd: str, timeout_s: int = 40, limit:
     return f"$ {title}{note}\n{_clip(out.rstrip(), limit)}\n"
 
 
-def job_name_from_instruction(instruction: str) -> str:
-    m = re.search(r"training job `([\w.-]+)`", instruction) or re.search(r"/ops/jobs/([\w.-]+)/", instruction)
+def job_name_from_instruction(instruction: str, repo_root: str = OPS) -> str:
+    m = (re.search(r"training job `([\w.-]+)`", instruction)
+         or re.search(re.escape(repo_root.rstrip("/")) + r"/jobs/([\w.-]+)/", instruction))
     return m.group(1) if m else "train"
 
 
@@ -96,8 +105,10 @@ async def latest_job_id(ex: Executor, user: str = "svc-train") -> Optional[str]:
     return str(max(ids)) if ids else None
 
 
-async def collect_evidence(ex: Executor, instruction: str) -> Evidence:
-    job = job_name_from_instruction(instruction)
+async def collect_evidence(ex: Executor, instruction: str, repo_root: str = OPS) -> Evidence:
+    root = repo_root.rstrip("/") or "/"
+    q = shlex.quote(root)
+    job = job_name_from_instruction(instruction, root)
     ev = Evidence(job_name=job)
     jid = await latest_job_id(ex)
     ev.latest_job = jid
@@ -143,18 +154,19 @@ async def collect_evidence(ex: Executor, instruction: str) -> Evidence:
     ])
     ev.sections.append(Section("storage", _clip(stor)))
 
-    jd = f"{OPS}/jobs/{job}"
+    jd = f"{root}/jobs/{job}"
     repo = [
-        await _block(ex, "git -C /ops status --short", "git -C /ops status --short 2>&1 | head -30"),
-        await _block(ex, "find /ops -type f (not .git)",
-                     "cd /ops && find . -type f -not -path './.git/*' -not -name '*.pyc' | sort | head -120"),
-        await _block(ex, f"cat {jd}/CONTRACT.md", f"cat {jd}/CONTRACT.md", limit=6000),
-        await _block(ex, "cat /ops/RUNBOOK.md", "cat /ops/RUNBOOK.md", limit=5000),
+        await _block(ex, f"git -C {root} status --short", f"git -C {q} status --short 2>&1 | head -30"),
+        await _block(ex, f"find {root} -type f (not .git)",
+                     f"cd {q} && find . -type f -not -path './.git/*' -not -name '*.pyc' | sort | head -120"),
+        await _block(ex, f"cat {jd}/CONTRACT.md", f"cat {shlex.quote(jd + '/CONTRACT.md')}", limit=6000),
+        await _block(ex, f"cat {root}/RUNBOOK.md", f"cat {shlex.quote(root + '/RUNBOOK.md')}", limit=5000),
     ]
-    code, out = await ex.run(f"ls {jd} 2>/dev/null", 20)
+    code, out = await ex.run(f"ls {shlex.quote(jd)} 2>/dev/null", 20)
     for name in out.split():
         if name.endswith((".yaml", ".yml", ".sh", ".sbatch")):
-            repo.append(await _block(ex, f"cat {jd}/{name}", f"cat {jd}/{name}", limit=3500))
-    repo.append(await _block(ex, "cat /ops/cluster/nodes/*.env", "head -50 /ops/cluster/nodes/*.env 2>&1", limit=2000))
+            repo.append(await _block(ex, f"cat {jd}/{name}", f"cat {shlex.quote(f'{jd}/{name}')}", limit=3500))
+    repo.append(await _block(ex, f"cat {root}/cluster/nodes/*.env", f"head -50 {q}/cluster/nodes/*.env 2>&1",
+                             limit=2000))
     ev.sections.append(Section("repo", _clip("".join(repo), 22000)))
     return ev

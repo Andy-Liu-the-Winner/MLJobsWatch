@@ -210,3 +210,18 @@ SUBMIT_SPEC = {
         "required": ["action", "failure_domain", "evidence_status", "mechanism", "principle", "citations"],
     },
 }
+
+
+def for_root(obj, repo_root: str = "/ops"):
+    """The prompt text or a tool spec with BrokenML's `/ops` replaced by the real repository root.
+    With the default root the object is returned unchanged (BrokenML prompts stay as they are)."""
+    root = repo_root.rstrip("/") or "/"
+    if root == "/ops":
+        return obj
+    if isinstance(obj, str):
+        return obj.replace("/ops", root)
+    if isinstance(obj, dict):
+        return {k: for_root(v, root) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [for_root(v, root) for v in obj]
+    return obj
