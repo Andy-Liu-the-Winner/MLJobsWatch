@@ -96,6 +96,7 @@ class RepairConfig:
     price_cached_in_per_mtok: Optional[float] = None  # None: cached input costs the same as uncached
     repo_root: str = "/ops"  # the repository the fix edits (absolute path on the executor's machine)
     analysis_file: Optional[str] = "ANALYSIS.md"  # repo-relative; None: do not write the analysis file
+    system_prompt: Optional[str] = None  # None: BrokenML's prompt (paths adjusted to repo_root)
 
 
 @dataclass
@@ -164,7 +165,7 @@ class RepairHarness:
         self.client = client
         self.cfg = config or RepairConfig()
         self.root = self.cfg.repo_root.rstrip("/") or "/"
-        self.system_prompt = for_root(SYSTEM_PROMPT, self.root)
+        self.system_prompt = self.cfg.system_prompt or for_root(SYSTEM_PROMPT, self.root)
         self.verifier: Optional[Verifier] = None
         self.originals: dict[str, Optional[str]] = {}  # text before the harness's first write, outside the snapshot
         self.audit_path = audit_path
