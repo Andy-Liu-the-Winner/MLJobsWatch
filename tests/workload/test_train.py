@@ -42,7 +42,8 @@ FAULT_WORDS = ("fault", "inject", "mljw", "crash", "nan_once", "nan_persistent",
 def run_train(run_dir, *args, env=None, fault=None, timeout=120, tmp=None):
     e = {k: v for k, v in os.environ.items()
          if k not in ("RESUME_FROM", "BATCH_SIZE", "MLJW_FAULT_FILE", "SLURM_JOB_ID",
-                      "WORLD_SIZE", "RANK", "LOCAL_RANK")}
+                      "WORLD_SIZE", "RANK", "LOCAL_RANK", "MLJOBWATCH_MAX_STEPS",
+                      "MLJOBWATCH_RUN_DIR", "MLJOBWATCH_CANARY")}
     e["CUDA_VISIBLE_DEVICES"] = ""
     e["OMP_NUM_THREADS"] = "1"
     if fault is not None:
@@ -128,6 +129,21 @@ def test_batch_size_env(dirs):
     assert r.returncode == 0
     r2 = run_train(run, "--steps", "5", "--log-every", "5", env={"BATCH_SIZE": "8", "MLJW_FAULT_FILE": "/nonexistent"})
     assert r2.returncode == 0
+
+
+def test_canary_env_caps_steps_and_moves_run_dir(dirs):
+    run, tmp = dirs
+    canary_dir = tmp / "canary"
+    r = run_train(run, "--steps", "40", "--log-every", "5",
+                  env={"MLJOBWATCH_MAX_STEPS": "10", "MLJOBWATCH_RUN_DIR": str(canary_dir),
+                       "MLJOBWATCH_CANARY": "1"})
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert [m["step"] for m in metrics(canary_dir)] == [5, 10]
+    assert not (run / "metrics.jsonl").exists()  # --run-dir was replaced
+    # the cap never raises --steps
+    r = run_train(run, "--steps", "5", "--log-every", "5", env={"MLJOBWATCH_MAX_STEPS": "50"})
+    assert r.returncode == 0
+    assert [m["step"] for m in metrics(run)] == [5]
 
 
 def test_atomic_checkpoint_no_temp_leftovers(dirs):
