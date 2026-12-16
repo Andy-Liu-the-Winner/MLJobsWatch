@@ -23,6 +23,10 @@
 #   RUN_DIR       run directory                (default: $SLURM_SUBMIT_DIR/run)
 #   STEPS CKPT_EVERY LOG_EVERY STEP_SLEEP      training length and cadence
 #   RESUME_FROM BATCH_SIZE MLJW_FAULT_FILE     passed through to train.py unchanged
+#   MLJOBWATCH_WORKDIR  checkout to run from (canary: the fix worktree); replaces
+#                 $SLURM_SUBMIT_DIR in the WORKLOAD_DIR default
+#   MLJOBWATCH_MAX_STEPS MLJOBWATCH_RUN_DIR MLJOBWATCH_CANARY   canary runs; read by train.py
+#                 from the environment (cap on --steps, replacement --run-dir)
 #
 # Signal handling: --signal=B:USR1@120 sends USR1 to this batch script 120 s before the
 # time limit. Bash only runs traps between foreground commands, so training runs in the
@@ -34,17 +38,20 @@ if ! type module >/dev/null 2>&1; then
 fi
 module load pytorch-conda/2.12
 
-WORKLOAD_DIR=${WORKLOAD_DIR:-${SLURM_SUBMIT_DIR:-$PWD}/workload}
+WORKLOAD_DIR=${WORKLOAD_DIR:-${MLJOBWATCH_WORKDIR:-${SLURM_SUBMIT_DIR:-$PWD}}/workload}
 RUN_DIR=${RUN_DIR:-${SLURM_SUBMIT_DIR:-$PWD}/run}
 STEPS=${STEPS:-2000}
 CKPT_EVERY=${CKPT_EVERY:-100}
 LOG_EVERY=${LOG_EVERY:-10}
 STEP_SLEEP=${STEP_SLEEP:-0.1}
 NGPUS=${SLURM_GPUS_ON_NODE:-1}
-export RESUME_FROM BATCH_SIZE MLJW_FAULT_FILE
+export RESUME_FROM BATCH_SIZE MLJW_FAULT_FILE MLJOBWATCH_MAX_STEPS MLJOBWATCH_RUN_DIR MLJOBWATCH_CANARY
 [ -z "$RESUME_FROM" ] && unset RESUME_FROM
 [ -z "$BATCH_SIZE" ] && unset BATCH_SIZE
 [ -z "$MLJW_FAULT_FILE" ] && unset MLJW_FAULT_FILE
+[ -z "$MLJOBWATCH_MAX_STEPS" ] && unset MLJOBWATCH_MAX_STEPS
+[ -z "$MLJOBWATCH_RUN_DIR" ] && unset MLJOBWATCH_RUN_DIR
+[ -z "$MLJOBWATCH_CANARY" ] && unset MLJOBWATCH_CANARY
 
 ARGS=(--run-dir "$RUN_DIR" --steps "$STEPS" --ckpt-every "$CKPT_EVERY"
       --log-every "$LOG_EVERY" --step-sleep "$STEP_SLEEP")
