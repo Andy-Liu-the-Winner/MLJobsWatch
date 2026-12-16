@@ -1,5 +1,6 @@
 """The repair sandbox: a scratch copy of /ops where the model can run anything, and a check that
-the real /ops did not change behind the guard's back.
+the real /ops did not change behind the guard's back. (/ops is BrokenML's repository; every command
+here takes `repo_root` for any other repository.)
 
 Layout on the workstation:
   /tmp/mljw-sandbox   scratch copy of /ops; `probe` commands run here (edit, run python, reproduce)
@@ -74,12 +75,13 @@ print(json.dumps(changes))
 """
 
 
-def setup_command() -> str:
+def setup_command(repo_root: str = OPS) -> str:
     """Create the sandbox, the reference copy and the shims (one shell command)."""
+    ops = shlex.quote(repo_root)
     lines = [
         f"rm -rf {SANDBOX} {REF} {SHIMS}",
-        f"cp -a {OPS} {SANDBOX}",
-        f"cp -a {OPS} {REF}",
+        f"cp -a {ops} {SANDBOX}",
+        f"cp -a {ops} {REF}",
         f"mkdir -p {SHIMS}",
     ]
     for name in BLOCKED:
@@ -93,9 +95,9 @@ def setup_command() -> str:
     return " && ".join(lines)
 
 
-def reset_command() -> str:
-    """Refresh the sandbox from the real /ops (drops the model's scratch edits)."""
-    return f"rm -rf {SANDBOX} && cp -a {OPS} {SANDBOX} && echo sandbox reset"
+def reset_command(repo_root: str = OPS) -> str:
+    """Refresh the sandbox from the real repository (drops the model's scratch edits)."""
+    return f"rm -rf {SANDBOX} && cp -a {shlex.quote(repo_root)} {SANDBOX} && echo sandbox reset"
 
 
 def probe_command(command: str, timeout_s: int) -> str:
@@ -106,15 +108,16 @@ def probe_command(command: str, timeout_s: int) -> str:
             f"else bash -c {inner}; fi 2>&1")
 
 
-def restore_command() -> str:
-    return f"python3 -c {shlex.quote(_RESTORE_PY)} {OPS} {REF}"
+def restore_command(repo_root: str = OPS) -> str:
+    return f"python3 -c {shlex.quote(_RESTORE_PY)} {shlex.quote(repo_root)} {REF}"
 
 
-def sync_ref_command(rels: Iterable[str]) -> str:
-    """After the harness writes or removes files in /ops, mirror them into the reference copy."""
+def sync_ref_command(rels: Iterable[str], repo_root: str = OPS) -> str:
+    """After the harness writes or removes files in the repository, mirror them into the reference copy."""
     parts = []
+    root = repo_root.rstrip("/")
     for rel in sorted(set(rels)):
-        src, dst = shlex.quote(f"{OPS}/{rel}"), shlex.quote(f"{REF}/{rel}")
+        src, dst = shlex.quote(f"{root}/{rel}"), shlex.quote(f"{REF}/{rel}")
         parts.append(f"if [ -e {src} ]; then mkdir -p \"$(dirname {dst})\" && cp -a {src} {dst}; "
                      f"else rm -f {dst}; fi")
     return "; ".join(parts) or "true"

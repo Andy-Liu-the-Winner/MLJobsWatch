@@ -139,8 +139,12 @@ def check_edits(
     current: Mapping[str, Optional[str]],
     pristine: Mapping[str, str],
     contract: Contract,
+    *,
+    repo_root: str = "/ops",
 ) -> GuardResult:
     """Validate a round of edits against the repository's current text.
+
+    `repo_root` is the repository's absolute path; edit paths may be given under it or relative to it.
 
     `current` maps repo-relative path -> current text (None when the file does not exist);
     it must hold every path the edits name. `pristine` is the repository as the task gave it.
@@ -153,10 +157,10 @@ def check_edits(
     frozen = set(contract.frozen_files)
     work: dict[str, Optional[str]] = {}
     for i, e in enumerate(edits):
-        rel = normalize_path(e.path)
+        rel = normalize_path(e.path, repo_root)
         tag = f"edit {i} ({e.path})"
         if rel is None:
-            reasons.append(f"{tag}: path is outside /ops")
+            reasons.append(f"{tag}: path is outside {repo_root}")
             continue
         if rel.split("/")[0] == ".git" or "/.git/" in f"/{rel}/":
             reasons.append(f"{tag}: .git may not change")

@@ -11,6 +11,8 @@ Run directory layout (all under --run-dir):
 
 Environment: RESUME_FROM (checkpoint path), BATCH_SIZE (override), SLURM_JOB_ID,
 WORLD_SIZE/RANK/LOCAL_RANK (torchrun), PG_TIMEOUT_S (process group timeout, default 600).
+Canary runs (mljobwatch.fixflow.canary) also set MLJOBWATCH_MAX_STEPS (caps --steps) and
+MLJOBWATCH_RUN_DIR (replaces --run-dir); both are ignored when unset or empty.
 
 Signals: SIGUSR1 and SIGTERM set a flag; the loop finishes the current step, writes a
 checkpoint and manifest, logs one line and exits 0. (A hung process never gets there; it
@@ -179,6 +181,10 @@ def main(argv=None) -> int:
     a = p.parse_args(argv)
     if a.heartbeat_every is None:
         a.heartbeat_every = a.log_every
+    if os.environ.get("MLJOBWATCH_MAX_STEPS"):
+        a.steps = min(a.steps, int(os.environ["MLJOBWATCH_MAX_STEPS"]))
+    if os.environ.get("MLJOBWATCH_RUN_DIR"):
+        a.run_dir = os.environ["MLJOBWATCH_RUN_DIR"]
 
     world = int(os.environ.get("WORLD_SIZE", "1"))
     rank = int(os.environ.get("RANK", "0"))
