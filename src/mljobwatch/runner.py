@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Optional, Sequence
 
 from . import actions, audit, fleet as fleet_mod, incidents, verify
+from .fixflow import handoff as fix_handoff, tiers as fix_tiers
 from .sources import external
 from .sources.hub import ObservationHub, RunObservation, default_hub
 from .state import RunState, StateError, atomic_write_text, load_state
@@ -82,6 +83,7 @@ class PassReport:
     heartbeat_written: bool = False
     suspect_nodes: dict[str, str] = field(default_factory=dict)  # node -> why (failures across runs, triggers)
     slurm_calls: dict[str, int] = field(default_factory=dict)  # Slurm commands this pass ran, by name
+    fix_tickets: list[str] = field(default_factory=list)  # fix ticket ids opened this pass
 
     @property
     def exit_code(self) -> int:
@@ -352,9 +354,13 @@ def _observe(run, slurm, state_dir, act, now, deps, grace, report, rr, stale_s=a
     _verify_progress(run, st, info, ev, deps, state_dir, now)
     st.save()
 
+    fix_note = _fix_pass(run, st, ev, findings, slurm, state_dir, act, now, deps, report, rr) \
+        if run.fix is not None else None
     if st.escalated:
-        rr.note = "escalated; no further actions"
+        rr.note = fix_note or "escalated; no further actions"
         return None, is_active
+    if fix_note:
+        rr.note = fix_note
     if info.phase is JobPhase.UNKNOWN:
         _degrade(report, rr, f"job {st.job_id} phase unknown")
         return None, is_active
@@ -601,15 +607,49 @@ def _process(w: _Work, slurm, policy, rule_policy, state_dir, act, now, deps, ca
                 rr.note = "escalated; job cancelled" if res.get("cancel_accepted") else f"escalated; job cancel failed ({res.get('cancel_error') or 'not accepted'})"
             if res.get("rejected"):
                 rr.action, st.last_action = "escalate", "escalate"
+            elif run.fix is not None and verdict.action is Action.ESCALATE and res.get("performed"):
+                _open_fix_ticket(state_dir, run, st, verdict, ev, now, res.get("report"), report, rr)
         rr.attempt, rr.job_id = st.attempt, st.job_id
         st.save()
     else:
         st.dry_key = w.key
         if (res.get("would") or {}).get("cancel"):
             rr.note = "observe-only: would escalate and cancel the job"
+        if run.fix is not None and verdict.action is Action.ESCALATE and fix_tiers.eligible(
+                verdict.original.diagnosis.failure_domain, ev.fingerprint.root, run.fix):
+            rr.note = "; ".join(x for x in (rr.note, "observe-only: would open a fix ticket") if x)
         st.last_action = f"{verdict.action.value}(dry-run)"
         st.save()
     return bool(res.get("job_id")) and res.get("performed", False)
+
+
+def _open_fix_ticket(state_dir, run, st, verdict, ev, now, report_path, report: PassReport, rr: RunReport) -> None:
+    """After an executed escalation of a run with `fix:`: open a fix ticket when eligible."""
+    try:
+        t = fix_handoff.maybe_open_ticket(state_dir, run, st, verdict, ev, now, escalation_path=report_path)
+    except Exception as e:  # the ticket store must never break the escalation
+        report.errors.append(f"{run.run_id}: fix ticket: {type(e).__name__}: {e}")
+        return
+    if t is not None:
+        report.fix_tickets.append(t.ticket_id)
+        rr.note = "; ".join(x for x in (rr.note, f"fix ticket {t.ticket_id} opened") if x)
+
+
+def _fix_pass(run, st, ev, findings, slurm, state_dir, act, now, deps, report: PassReport,
+              rr: RunReport) -> Optional[str]:
+    """handoff.on_pass for a run with `fix:`; returns the note for the run report."""
+    try:
+        res = fix_handoff.on_pass(state_dir, run, st, ev, act, now, slurm=slurm, findings=findings,
+                                  summarize=lambda: deps.summarize(ev, _prev(st), run.nan_steps))
+    except Exception as e:  # tickets must never stop monitoring
+        report.errors.append(f"{run.run_id}: fix ticket: {type(e).__name__}: {e}")
+        return None
+    if not res:
+        return None
+    if res.get("escalated"):
+        report.escalated.append(run.run_id)
+        rr.action = "escalate"
+    return res.get("note") or None
 
 
 def _with_latency(dec: Decision, seconds: float) -> Decision:

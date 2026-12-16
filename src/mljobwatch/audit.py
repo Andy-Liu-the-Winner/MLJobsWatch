@@ -3,7 +3,7 @@
 Line schema (all keys always present on a decision line):
   {"ts", "run_id", "attempt", "kind", "situation_key", "policy_input", "decision",
    "rule_decision", "verdict", "executed", "outcome", "incident", "llm_trace"}
-`kind` is "decision" | "initial_submit" | "owed_retry" | "intent" | "outcome" | "alert".
+`kind` is "decision" | "initial_submit" | "owed_retry" | "intent" | "outcome" | "alert" | "fix".
 On a decision line, `policy_input.snapshot` holds the decision-time snapshot of the five
 observation sources (with bounded file copies), `incident` summarizes the alert group that
 triggered it, and `llm_trace` holds every LLM reply and tool call with its exact result
@@ -12,6 +12,11 @@ Alert lines are `{"ts","run_id","attempt","kind":"alert","alert":{...},"incident
 one per alert kind per incident.
 Non-decision lines have policy_input/decision/rule_decision/verdict = null.
 Outcome lines are `{"ts","run_id","attempt","kind":"outcome","outcome":{...}}`.
+Fix lines (tiered fixing, fixflow.handoff.record_transition) are
+`{"ts","run_id","attempt","kind":"fix","fix":{"event","ticket_id","status","from","to","by","note",
+"fingerprint_root","tier","commit","applied_commit","recipe_id","approved_by"}}`, one per ticket
+transition (event "opened" | "transition" | "kept" | "revert_failed"); `attempt` is the attempt
+that escalated.
 
 Secrets: environment variables are never recorded wholesale (only the key names the
 monitor itself set, via `env_keys`), and every string is scrubbed for secret-looking text.
