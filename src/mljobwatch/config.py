@@ -8,7 +8,7 @@ from typing import Any
 
 import yaml
 
-from .types import BudgetLimits, FixKind, RunConfig
+from .types import BudgetLimits, CanaryConfig, FixKind, FixPolicy, IncidentBudget, RunConfig, Tier
 
 
 class ConfigError(ValueError):
@@ -36,7 +36,7 @@ _INT_FIELDS = {
     "slowdown_window": 3,
 }
 _BOOL_FIELDS = ("process_probe", "py_spy")
-_KNOWN = set(_REQUIRED) | set(_INT_FIELDS) | set(_BOOL_FIELDS) | {"allowed_fixes", "budgets", "heartbeat_glob"}
+_KNOWN = set(_REQUIRED) | set(_INT_FIELDS) | set(_BOOL_FIELDS) | {"allowed_fixes", "budgets", "heartbeat_glob", "fix"}
 
 
 def _int(path: str, name: str, value: Any, minimum: int | None) -> int:
@@ -130,7 +130,132 @@ def load_run(path: str) -> RunConfig:
         if bad:
             raise ConfigError(f"{path}: unknown budget(s): {', '.join(bad)}")
         kwargs["budgets"] = BudgetLimits(**{k: _int(path, f"budgets.{k}", v, 0) for k, v in budgets.items()})
+    if data.get("fix") is not None:
+        kwargs["fix"] = _parse_fix(path, base, data["fix"])
     return RunConfig(**kwargs)
+
+
+# --------------------------------------------------------------------------- fix: (tiered fixing)
+
+_FIX_KEYS = {"repo_root", "max_tier", "max_auto_tier", "config_file", "frozen_keys", "bounds", "frozen_files",
+             "canary", "budget", "recipes_dir", "max_changed_bytes", "branch_prefix"}
+# sub-key -> integer only
+_CANARY_KEYS = {"steps": True, "timeout_s": True, "max_slowdown_pct": True}
+_BUDGET_KEYS = {"gpu_hours": False, "llm_tokens": True, "rounds": True, "wall_s": False}
+
+
+def _num(path: str, name: str, value: Any, integer: bool) -> Any:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or (integer and not isinstance(value, int)):
+        kind = "an integer" if integer else "a number"
+        raise ConfigError(f"{path}: {name} must be {kind}, got {value!r}")
+    if value != value or value in (float("inf"), float("-inf")):
+        raise ConfigError(f"{path}: {name} must be finite, got {value!r}")
+    return value
+
+
+def _positive(path: str, name: str, value: Any, integer: bool) -> Any:
+    v = _num(path, name, value, integer)
+    if v <= 0:
+        raise ConfigError(f"{path}: {name} must be > 0, got {v}")
+    return v
+
+
+def _str_list(path: str, name: str, value: Any) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list) or not all(isinstance(x, str) and x.strip() for x in value):
+        raise ConfigError(f"{path}: {name} must be a list of non-empty strings, got {value!r}")
+    return tuple(value)
+
+
+def _tier(path: str, name: str, value: Any, hi: int) -> Tier:
+    v = _num(path, name, value, True)
+    if not 0 <= v <= hi:
+        raise ConfigError(f"{path}: {name} must be between 0 and {hi}, got {v}")
+    return Tier(v)
+
+
+def _sub(path: str, name: str, value: Any, keys: dict[str, bool], extra: frozenset = frozenset()) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ConfigError(f"{path}: {name} must be a mapping")
+    bad = sorted(str(k) for k in set(value) - set(keys) - set(extra))
+    if bad:
+        raise ConfigError(f"{path}: unknown key(s) in {name}: {', '.join(bad)} "
+                          f"(valid: {', '.join(sorted(set(keys) | set(extra)))})")
+    return {k: _positive(path, f"{name}.{k}", v, keys[k]) for k, v in value.items() if k in keys}
+
+
+def _repo_rel(path: str, name: str, value: Any) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ConfigError(f"{path}: {name} must be a non-empty string")
+    norm = os.path.normpath(value)
+    if os.path.isabs(value) or norm == ".." or norm.startswith(".." + os.sep):
+        raise ConfigError(f"{path}: {name} must be a path inside fix.repo_root, got {value!r}")
+    return norm
+
+
+def _parse_fix(path: str, base: str, fx: Any) -> FixPolicy:
+    """The optional `fix:` mapping (docs/fix_tiers_spec.md). Relative repo_root and recipes_dir
+    resolve against the yaml file's directory; config_file is repo-relative."""
+    if not isinstance(fx, dict):
+        raise ConfigError(f"{path}: fix must be a mapping")
+    bad = sorted(str(k) for k in set(fx) - _FIX_KEYS)
+    if bad:
+        raise ConfigError(f"{path}: unknown key(s) in fix: {', '.join(bad)}")
+    root = fx.get("repo_root")
+    if not isinstance(root, str) or not root.strip():
+        raise ConfigError(f"{path}: fix.repo_root is required (path to a git repository)")
+    kw: dict[str, Any] = {"repo_root": os.path.normpath(os.path.join(base, root))}
+    max_tier = _tier(path, "fix.max_tier", fx["max_tier"], 2) if fx.get("max_tier") is not None else Tier.CODE
+    kw["max_tier"] = max_tier
+    if fx.get("max_auto_tier") is not None:
+        auto = _tier(path, "fix.max_auto_tier", fx["max_auto_tier"], 1)
+        if auto > max_tier:
+            raise ConfigError(f"{path}: fix.max_auto_tier ({int(auto)}) must be <= fix.max_tier ({int(max_tier)})")
+    else:
+        auto = min(Tier.CONFIG, max_tier)
+    kw["max_auto_tier"] = Tier(auto)
+    if fx.get("config_file") is not None:
+        kw["config_file"] = _repo_rel(path, "fix.config_file", fx["config_file"])
+    kw["frozen_keys"] = _str_list(path, "fix.frozen_keys", fx.get("frozen_keys"))
+    kw["frozen_files"] = _str_list(path, "fix.frozen_files", fx.get("frozen_files"))
+    bounds = fx.get("bounds")
+    if bounds is not None:
+        if not isinstance(bounds, dict):
+            raise ConfigError(f"{path}: fix.bounds must be a mapping of key -> [lo, hi]")
+        parsed: dict[str, tuple[Any, Any]] = {}
+        for k, v in bounds.items():
+            name = f"fix.bounds.{k}"
+            if not isinstance(k, str) or not k.strip():
+                raise ConfigError(f"{path}: fix.bounds keys must be non-empty strings, got {k!r}")
+            if not isinstance(v, list) or len(v) != 2:
+                raise ConfigError(f"{path}: {name} must be [lo, hi] (null for no limit), got {v!r}")
+            lo, hi = (None if x is None else float(_num(path, name, x, False)) for x in v)
+            if lo is not None and hi is not None and lo > hi:
+                raise ConfigError(f"{path}: {name} has lo > hi ({lo} > {hi})")
+            parsed[k] = (lo, hi)
+        kw["bounds"] = parsed
+    if fx.get("canary") is not None:
+        c = _sub(path, "fix.canary", fx["canary"], _CANARY_KEYS, frozenset({"extra_args"}))
+        if "extra_args" in fx["canary"]:
+            c["extra_args"] = _str_list(path, "fix.canary.extra_args", fx["canary"]["extra_args"])
+        kw["canary"] = CanaryConfig(**c)
+    if fx.get("budget") is not None:
+        b = _sub(path, "fix.budget", fx["budget"], _BUDGET_KEYS)
+        kw["budget"] = IncidentBudget(**{k: (v if _BUDGET_KEYS[k] else float(v)) for k, v in b.items()})
+    if fx.get("recipes_dir") is not None:
+        rd = fx["recipes_dir"]
+        if not isinstance(rd, str) or not rd.strip():
+            raise ConfigError(f"{path}: fix.recipes_dir must be a non-empty string")
+        kw["recipes_dir"] = os.path.normpath(os.path.join(base, rd))
+    if fx.get("max_changed_bytes") is not None:
+        kw["max_changed_bytes"] = _positive(path, "fix.max_changed_bytes", fx["max_changed_bytes"], True)
+    if fx.get("branch_prefix") is not None:
+        bp = fx["branch_prefix"]
+        if not isinstance(bp, str) or not bp.strip() or any(ch.isspace() for ch in bp):
+            raise ConfigError(f"{path}: fix.branch_prefix must be a non-empty string without spaces")
+        kw["branch_prefix"] = bp
+    return FixPolicy(**kw)
 
 
 def load_runs(directory: str) -> list[RunConfig]:
