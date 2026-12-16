@@ -140,6 +140,48 @@ class BudgetLimits:
     unknown_progress: int = 3
 
 
+# --------------------------------------------------------------------------- tiered fixing
+# docs/fix_tiers_spec.md. Present on a RunConfig only when run.yaml has a `fix:` section.
+
+
+class Tier(enum.IntEnum):
+    INFRA = 0  # the FixKind menu (resubmit with a change); automatic
+    CONFIG = 1  # edits to the run's config file within bounds; automatic after a canary
+    CODE = 2  # any other repo edit; never applied without a person's approval
+
+
+@dataclass(frozen=True)
+class CanaryConfig:
+    steps: int = 20  # training steps the trial job runs (passed as MLJOBWATCH_MAX_STEPS)
+    extra_args: tuple[str, ...] = ()  # extra sbatch args, e.g. ("--partition=debug",)
+    timeout_s: int = 900  # give up (canary failed) after this long
+    max_slowdown_pct: int = 50  # step time may be at most this much above the run's baseline
+
+
+@dataclass(frozen=True)
+class IncidentBudget:
+    gpu_hours: float = 2.0  # canary + try runs, summed
+    llm_tokens: int = 2_000_000  # input + output
+    rounds: int = 3  # LLM decide rounds
+    wall_s: float = 3600.0  # from ticket start to a terminal status
+
+
+@dataclass(frozen=True)
+class FixPolicy:
+    repo_root: str  # absolute path to a git repository; fixes are commits here
+    max_tier: Tier = Tier.CODE  # highest tier the harness may propose
+    max_auto_tier: Tier = Tier.CONFIG  # highest tier applied without a person (never above CONFIG)
+    config_file: Optional[str] = None  # repo-relative tier-1 file
+    frozen_keys: tuple[str, ...] = ()  # dotted keys in config_file that must not change
+    bounds: dict[str, tuple[Optional[float], Optional[float]]] = field(default_factory=dict)
+    frozen_files: tuple[str, ...] = ()  # repo-relative path prefixes no fix may touch
+    max_changed_bytes: int = 200_000
+    canary: CanaryConfig = field(default_factory=CanaryConfig)
+    budget: IncidentBudget = field(default_factory=IncidentBudget)
+    recipes_dir: Optional[str] = None  # None: <state_dir>/recipes
+    branch_prefix: str = "mljobwatch/fix-"
+
+
 @dataclass(frozen=True)
 class RunConfig:
     """One registered run, loaded from run.yaml."""
@@ -175,6 +217,8 @@ class RunConfig:
     # its own early step time raises a slowdown finding (0 turns it off)
     slowdown_pct: int = 100
     slowdown_window: int = 20  # step intervals in the early baseline and in the recent window
+    # --- tiered fixing (docs/fix_tiers_spec.md); None = monitor-only, the old behaviour
+    fix: Optional[FixPolicy] = None
 
 
 # --------------------------------------------------------------------------- evidence
