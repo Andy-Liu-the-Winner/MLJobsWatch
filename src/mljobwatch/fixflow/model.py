@@ -34,7 +34,8 @@ TRANSITIONS: dict[TicketStatus, frozenset[TicketStatus]] = {
                                      TicketStatus.ESCALATED, TicketStatus.FAILED}),
     TicketStatus.AWAITING_APPROVAL: frozenset({TicketStatus.APPROVED, TicketStatus.REJECTED}),
     TicketStatus.APPROVED: frozenset({TicketStatus.APPLIED, TicketStatus.FAILED}),
-    TicketStatus.APPLIED: frozenset({TicketStatus.VERIFIED, TicketStatus.ROLLED_BACK}),
+    TicketStatus.APPLIED: frozenset({TicketStatus.VERIFIED, TicketStatus.ROLLED_BACK,
+                                     TicketStatus.FAILED}),  # FAILED: the revert itself failed
 }
 
 

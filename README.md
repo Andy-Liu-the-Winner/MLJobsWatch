@@ -264,6 +264,33 @@ python -m mljobwatch.eval babel-run       --out live --run-root ~/mljobswatch_ru
 
 On Babel, user processes on login nodes end when the SSH session ends, and `tmux` sessions go with them. So run these commands inside a CPU-only Slurm job on the GPU partition (`dei-group` accepts CPU-only jobs). That job should unset its own `SLURM_*` variables, so that the jobs it submits do not inherit them. Each live trial requests 1 GPU (2 for DDP) and a 10-minute wall-time cap. It records every job id it spawns and cancels them all in a `finally` block. Each finished trial is saved to `results/` before the next one starts.
 
+## Tiered fixing: from monitoring to managed repair
+
+With a `fix:` section in `run.yaml`, a workload failure the monitor escalates opens a **fix
+ticket** instead of only waiting for a person (design: `docs/fix_tiers_spec.md`).
+
+| Tier | May change | Applied |
+|---|---|---|
+| 0 infra | the `allowed_fixes` menu (exclude node, checkpoint, walltime, memory, batch) | automatically, as before |
+| 1 config | `fix.config_file`, frozen keys unchanged, values inside `fix.bounds` | automatically, after a canary passes |
+| 2 code | other repository files (never `fix.frozen_files`) | only after `mljobwatch fix approve` |
+
+```bash
+mljobwatch fix list    --state-dir state
+mljobwatch fix run     <ticket> --state-dir state --run run.yaml --llm  # recipe, else LLM repair; + canary
+mljobwatch fix show    <ticket> --state-dir state                  # JSON + patch path
+mljobwatch fix approve <ticket> --state-dir state --by NAME        # next pass applies and resubmits
+mljobwatch fix recipes list --state-dir state
+```
+
+`fix run` works in a git worktree on the branch `mljobwatch/fix-<ticket>`: it reuses an approved
+recipe for the same failure when one still applies, otherwise runs repair mode, and checks every
+fix with a short canary job (`MLJOBWATCH_MAX_STEPS`, `MLJOBWATCH_RUN_DIR`, `MLJOBWATCH_WORKDIR` in
+its environment). The user's checkout changes only when an approved fix is applied. If the
+resubmitted job fails again with the same root, the fix is reverted and the run escalates. Each
+incident has a budget (`fix.budget`: GPU-hours, LLM tokens, rounds, wall time); a breach always
+escalates. Fixes that verify become recipe candidates a person can approve for reuse.
+
 ## Repair mode: code and config edits (BrokenML)
 
 The monitor above never edits your code or config. Repair mode (`mljobwatch.repair`) adds two structured actions for setups where the fix must change the job's repository: `code_edit` (`.py`, `.sh`, `.sbatch`) and `config_edit` (`.yaml`, `.conf`, `.env`, ...). It was built to evaluate the harness on [BrokenML](https://github.com/zhebrak/brokenml), a benchmark of 46 broken distributed training jobs (PyTorch over Gloo on a two-node Slurm cluster in Docker Compose) where the agent must repair the job by editing the `/ops` repository, and a separate grader re-runs it on a fresh cluster.

@@ -281,11 +281,9 @@ def on_pass(
     try:
         gitops.revert(run.fix.repo_root, t.applied_commit or t.commit)
     except Exception as e:
-        # APPLIED has no FAILED transition: keep the ticket applied, record and escalate.
+        # The fix is still in the repository: a person has to sort it out.
         msg = f"{revert_failed}: {type(e).__name__}: {e}"
-        t.notes.append(msg)
-        tickets.save(state_dir, t)
-        record_transition(state_dir, t, now, event="revert_failed", detail={"note": msg})
+        move(state_dir, t, TicketStatus.FAILED, now, by="monitor", note=msg)
         _escalate(run, st, slurm, evidence, findings, now,
                   f"fix ticket {t.ticket_id}: attempt {attempt} failed again ({root}) and {msg}", "fix_revert_failed")
         return _result(t, "failed", f"fix ticket {t.ticket_id}: {msg}", escalated=True)

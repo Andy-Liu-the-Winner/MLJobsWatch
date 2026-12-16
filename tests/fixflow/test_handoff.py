@@ -275,7 +275,7 @@ def test_revert_error_escalates_without_crash(sd, tmp_path, world, deps, git, mo
     slurm.set("1001", "FAILED")
     rep = go([run], slurm, ScriptedPolicy(OBS), sd, deps)
     t = tickets.load(sd, tid)
-    assert t.status is TicketStatus.APPLIED and any("revert of main-c0ffee failed" in n for n in t.notes)
+    assert t.status is TicketStatus.FAILED and any("revert of main-c0ffee failed" in n for n in t.notes)
     assert rep.escalated == ["r1"] and load_state(sd, "r1").escalated
     rep = go([run], slurm, ScriptedPolicy(OBS), sd, deps)
     assert rep.escalated == []  # reported once

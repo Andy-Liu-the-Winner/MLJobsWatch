@@ -24,14 +24,13 @@ import os
 import time
 from typing import Any, Callable, Optional
 
-from .. import audit
 from ..evidence import step_times
 from ..readers import read_metrics
 from ..slurm import SlurmClient
 from ..types import RunConfig
 from . import budget as budget_mod
 from . import canary as canary_mod
-from . import gitops, recipes, tickets, tiers
+from . import gitops, handoff, recipes, tickets, tiers
 from .model import CanaryResult, FileEdit, FixPolicy, FixTicket, TicketStatus
 
 MAX_SNAPSHOT_BYTES = 400_000
@@ -47,11 +46,7 @@ def _recipes_dir(state_dir: str, pol: FixPolicy) -> str:
 
 
 def _move(state_dir: str, t: FixTicket, to: TicketStatus, now: float, note: str = "", by: str = "harness") -> FixTicket:
-    t = tickets.transition(t, to, now, by=by, note=note)
-    tickets.save(state_dir, t)
-    audit.append(state_dir, audit.scrub({"ts": now, "run_id": t.run_id, "attempt": t.attempt, "kind": "fix",
-                                         "fix": {"ticket": t.ticket_id, "to": to.value, "by": by, "note": note}}))
-    return t
+    return handoff.move(state_dir, t, to, now, by=by, note=note)
 
 
 def _snapshot(root: str) -> dict[str, Optional[str]]:
@@ -118,8 +113,8 @@ def _run_canary(run: RunConfig, slurm: SlurmClient, wt: str, pol: FixPolicy, bas
     return canary_mod.run_canary(run, slurm, wt, pol.canary, baseline_step_s=baseline, clock=clock, sleep=sleep)
 
 
-def _limit_reasons(edits: list[FileEdit], pol: FixPolicy) -> list[str]:
-    return tiers.check_limits(edits, pol)
+def _limit_reasons(edits: list[FileEdit], pol: FixPolicy, current: Optional[dict[str, Optional[str]]] = None) -> list[str]:
+    return tiers.check_limits(edits, pol, current=current)
 
 
 def process_ticket(
@@ -184,9 +179,10 @@ def _process(state_dir: str, t: FixTicket, run: RunConfig, pol: FixPolicy, slurm
 
     # 2. a recipe that worked before
     book = recipes.RecipeBook(_recipes_dir(state_dir, pol))
-    recipe = book.lookup(t.fingerprint_root, _snapshot(wt)) if t.fingerprint_root else None
+    pristine = _snapshot(wt)
+    recipe = book.lookup(t.fingerprint_root, pristine) if t.fingerprint_root else None
     if recipe is not None:
-        reasons = _limit_reasons(recipe.edits, pol)
+        reasons = _limit_reasons(recipe.edits, pol, pristine)
         if reasons:
             t.notes.append(f"recipe {recipe.recipe_id} skipped: {'; '.join(reasons)}")
         else:
@@ -215,7 +211,7 @@ def _process(state_dir: str, t: FixTicket, run: RunConfig, pol: FixPolicy, slurm
             return escalate(f"repair harness: {stop}")
 
     # 4. limits, commit, tier
-    reasons = _limit_reasons(edits, pol)
+    reasons = _limit_reasons(edits, pol, pristine)
     if reasons:
         return escalate("fix outside the limits: " + "; ".join(reasons))
     over = bud.exceeded(clock())
